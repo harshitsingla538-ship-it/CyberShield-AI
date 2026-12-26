@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>/?view=report</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>/?view=tools</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>/?view=workbench</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>/?view=solutions</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>/?view=academy</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>/?view=global</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>/?view=scams</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>/?view=labs</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>/?view=hub</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>/?view=careers</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>/?view=tutor</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>/?view=certificates</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>/?view=privacy</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+</urlset>

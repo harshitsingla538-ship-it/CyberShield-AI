@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: clip;
+    line-height: 1.6;
+  }
+
+  /* Easy Reading accessibility mode */
+  html.easy-reading {
+    font-size: 18px;
+  }
+
+  html.easy-reading body {
+    line-height: 1.8;
+    letter-spacing: 0.015em;
+  }
+
+  /* Accessible focus indicators (WCAG 2.2 AA) */
+  :focus-visible {
+    outline: 2px solid #0284c7;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
+    outline-color: #38bdf8;
+  }
+
+  /* Respect user motion preferences */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lightweight CSS 3D helpers */
+.cs-perspective {
+  perspective: 1100px;
+}
+
+.cs-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.cs-depth-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.14) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Subtle glass card hover lift */
+.cs-glass-card {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+.cs-glass-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Slow compositor-only orbital motion */
+@keyframes csOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes csOrbitSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes csFloatY {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+.cs-orbit-ring {
+  animation: csOrbitSpin 32s linear infinite;
+}
+
+.cs-orbit-ring-reverse {
+  animation: csOrbitSpinReverse 24s linear infinite;
+}
+
+.cs-float-slow {
+  animation: csFloatY 7s ease-in-out infinite;
+}
+
+.cs-float-reverse {
+  animation: csFloatY 9s ease-in-out infinite reverse;
+}
+
+/* Smooth subtle compositor transitions */
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-enter {
+  animation: fadeSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Clean printable certificate layout */
+@media print {
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .print-certificate-area {
+    display: block !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: 2px solid #0f172a !important;
+  }
+}

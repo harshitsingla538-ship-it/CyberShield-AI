@@ -1,0 +1,6 @@
+{
+  "name": "CyberShield AI",
+  "description": "Free bilingual (English and Hindi) cybersecurity education platform with privacy-first safety tools, structured academy courses, safe virtual labs, and Indian cyber scam awareness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
