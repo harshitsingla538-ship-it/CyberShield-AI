@@ -227,7 +227,12 @@ export function matchTutorTopic(query: string): { matched: true; topic: TutorTop
   for (const topic of TUTOR_TOPICS) {
     let score = 0;
     for (const kw of topic.keywords) {
-      if (clean.includes(kw.toLowerCase())) {
+      const lowerKw = kw.toLowerCase();
+      const isAsciiWord = /^[a-z0-9-]+$/.test(lowerKw);
+      const matched = isAsciiWord
+        ? new RegExp(`\\b${lowerKw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(clean)
+        : clean.includes(lowerKw);
+      if (matched) {
         score += kw.includes(' ') ? 3 : 2;
       }
     }

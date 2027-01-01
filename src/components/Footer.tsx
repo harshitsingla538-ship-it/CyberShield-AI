@@ -8,7 +8,7 @@ interface FooterProps {
 export function Footer({ language, onNavigate }: FooterProps) {
   const hi = language === 'hi';
   return (
-    <footer className="no-print mt-20 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-[#090E16]">
+    <footer className="cs-footer-horizon no-print relative z-10 mt-20 bg-white/92 dark:bg-[#050910]/94">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="md:col-span-2">
@@ -29,47 +29,47 @@ export function Footer({ language, onNavigate }: FooterProps) {
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-400">
               <li>
-                <button type="button" onClick={() => onNavigate('tools')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('tools')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'सुरक्षा टूल' : 'Safety Tools'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('workbench')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('workbench')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'सुरक्षा कार्यशाला एवं IR' : 'Security Workbench & IR'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('solutions')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('solutions')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'आर्किटेक्चर एवं संस्करण' : 'Solutions, Architecture & Plans'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('academy')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('academy')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'साइबर अकादमी' : 'CyberShield Academy'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('labs')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('labs')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'इंटरैक्टिव लैब' : 'Virtual Labs'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('tutor')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('tutor')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'ऑफ़लाइन साइबर ट्यूटर' : 'Offline Cyber Tutor'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('report')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('report')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'ठगी रिपोर्टिंग केंद्र' : 'Scam Reporting Center'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('global')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('global')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'ग्लोबल जागरूकता केंद्र' : 'Global Awareness Center'}
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('privacy')} className="hover:text-slate-900 dark:hover:text-slate-100">
+                <button type="button" onClick={() => onNavigate('privacy')} className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100">
                   {hi ? 'गोपनीयता एवं सीमाएँ' : 'Privacy & Limitations'}
                 </button>
               </li>
@@ -124,7 +124,7 @@ export function Footer({ language, onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-6 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        <div className="cs-hairline-divider mt-8 flex flex-wrap gap-x-5 gap-y-2 pt-6 text-xs text-slate-600 dark:text-slate-400">
           {[
             { id: 'about' as AppView, en: 'About', hi: 'परिचय' },
             { id: 'faq' as AppView, en: 'FAQ', hi: 'प्रश्न' },
@@ -140,14 +140,14 @@ export function Footer({ language, onNavigate }: FooterProps) {
               key={link.id}
               type="button"
               onClick={() => onNavigate(link.id)}
-              className="hover:text-slate-900 hover:underline dark:hover:text-slate-100"
+              className="cs-footer-link hover:text-slate-900 dark:hover:text-slate-100"
             >
               {link[language]}
             </button>
           ))}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <div className="cs-hairline-divider mt-6 flex flex-wrap items-center justify-between gap-4 pt-6 text-xs text-slate-500 dark:text-slate-400">
           <p>© {new Date().getFullYear()} CyberShield AI · {hi ? 'शैक्षिक उपयोग के लिए स्वतंत्र मंच' : 'Independent Educational Platform'}</p>
           <p>{hi ? 'कोई ट्रैकिंग नहीं · कोई विज्ञापन नहीं' : 'No tracking · No ads · Browser-local privacy'}</p>
         </div>

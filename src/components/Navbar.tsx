@@ -58,7 +58,7 @@ export function Navbar({
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#0B111A]/95">
+      <header className="cs-header-glass sticky top-0 z-40 h-16">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           {/* Zone 1: Brand logo mark + wordmark */}
           <button
@@ -83,10 +83,11 @@ export function Navbar({
                   type="button"
                   onClick={() => handleSelect(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`whitespace-nowrap shrink-0 border-b-2 py-1 text-sm font-medium transition-colors ${
+                  data-active={isActive ? 'true' : undefined}
+                  className={`cs-nav-link whitespace-nowrap shrink-0 text-sm font-medium ${
                     isActive
-                      ? 'border-sky-600 text-slate-900 dark:border-cyan-400 dark:text-slate-50'
-                      : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-50'
+                      ? 'text-slate-900 dark:text-slate-50'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50'
                   }`}
                 >
                   {item.label}
@@ -100,7 +101,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => handleSelect('academy')}
-              className="hidden sm:inline-flex items-center justify-center whitespace-nowrap shrink-0 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-700 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300"
+              className="cs-btn-primary hidden sm:inline-flex items-center justify-center whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
             >
               {t.startLearning}
             </button>
@@ -119,7 +120,7 @@ export function Navbar({
       </header>
 
       {/* Non-sticky slim utility strip (keeps sticky chrome <= 64px) */}
-      <div className="no-print border-b border-slate-200 bg-slate-100/80 dark:border-slate-800/80 dark:bg-[#0F1724]">
+      <div className="no-print border-b border-slate-200/80 bg-slate-100/70 dark:border-slate-800/70 dark:bg-[#0A111C]/90">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
           <div className="flex flex-wrap items-center gap-3.5">
             <nav
@@ -152,7 +153,7 @@ export function Navbar({
               type="button"
               onClick={onOpenSearch}
               aria-label="Open search (Ctrl+K)"
-              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:text-slate-900 sm:min-h-0 sm:min-w-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white"
+              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300/80 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-sky-500/60 hover:bg-slate-50 hover:text-slate-900 sm:min-h-0 sm:min-w-0 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:border-cyan-400/50 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{t.search}</span>
@@ -162,7 +163,7 @@ export function Navbar({
               type="button"
               onClick={onOpenLanguagePicker}
               aria-label={`Select language (current: ${meta.englishName})`}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-sky-500 hover:text-slate-900 sm:min-h-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-cyan-400"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300/80 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-sky-500/60 hover:bg-slate-50 hover:text-slate-900 sm:min-h-0 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-200 dark:hover:border-cyan-400/50 dark:hover:bg-slate-800"
             >
               <Globe className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" aria-hidden="true" />
               <span>{meta.nativeName}</span>
@@ -175,8 +176,8 @@ export function Navbar({
               aria-label="Toggle Easy Reading mode"
               className={`inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0 sm:min-w-0 ${
                 easyReading
-                  ? 'border-sky-600 bg-sky-50 text-sky-800 dark:border-cyan-400 dark:bg-cyan-950 dark:text-cyan-200'
-                  : 'border-slate-300 bg-white text-slate-700 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  ? 'border-sky-600 bg-sky-50 text-sky-800 dark:border-cyan-400 dark:bg-cyan-950/60 dark:text-cyan-200'
+                  : 'border-slate-300/80 bg-white text-slate-700 hover:border-sky-500/60 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:border-cyan-400/50 dark:hover:bg-slate-800 dark:hover:text-white'
               }`}
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -187,7 +188,7 @@ export function Navbar({
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition-colors hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white"
+              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-md border border-slate-300/80 bg-white text-slate-700 transition-colors hover:border-sky-500/60 hover:bg-slate-50 hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:border-cyan-400/50 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
             </button>
@@ -207,7 +208,7 @@ export function Navbar({
         <nav
           id="mobile-nav-drawer"
           aria-label="Mobile navigation"
-          className="no-print border-b border-slate-200 bg-white px-4 py-4 md:hidden dark:border-slate-800 dark:bg-[#0F1724]"
+          className="no-print border-b border-slate-200 bg-white px-4 py-4 md:hidden dark:border-slate-800 dark:bg-[#0A111C]"
         >
           <div className="grid grid-cols-2 gap-2">
             {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {

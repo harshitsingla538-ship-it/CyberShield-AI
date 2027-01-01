@@ -4,8 +4,9 @@ import { COURSES } from '../data/courses';
 import { ARTICLES, CAREER_ROADMAPS, INTERVIEW_QA } from '../data/scamsAndLabs';
 import { buildIssuedCertificate, calculateCourseCompletion, CERTIFICATE_PASS_THRESHOLD } from '../lib/academyLogic';
 import { downloadCertificatePdf } from '../lib/certificatePdf';
-import { getStoredSizeBytes } from '../lib/storage';
+import { getStoredSizeBytes, STORAGE_KEY } from '../lib/storage';
 import { matchTutorTopic, TUTOR_TOPICS } from '../lib/tutorMatcher';
+import { EngineNotice } from './EngineNotice';
 import type { AppView, IssuedCertificate, Language, ToolId } from '../types';
 
 /* ------------------- 1. OFFLINE CYBER TUTOR ------------------- */
@@ -35,6 +36,8 @@ export function TutorView({
           : 'Transparency notice: No live generative AI model is connected in this frontend build. This tutor matches your question against our curated offline educational knowledge base and recommends relevant lessons.'}
       </p>
 
+      <EngineNotice mode="educational" language={language} />
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -48,6 +51,7 @@ export function TutorView({
         <input
           id="tutor-query"
           type="text"
+          maxLength={300}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={hi ? 'जैसे: OTP ठगी क्या है? या UPI QR नियम?' : 'e.g. What is a digital arrest call? or UPI QR safety'}
@@ -88,7 +92,7 @@ export function TutorView({
               <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                 {hi ? match.topic.answerHi : match.topic.answerEn}
               </p>
-              <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="mt-4 list-disc space-y-1.5 ps-5 text-sm text-slate-700 dark:text-slate-300">
                 {(hi ? match.topic.checklistHi : match.topic.checklistEn).map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -175,7 +179,7 @@ export function CareersView({ language }: { language: Language }) {
             <h3 className="mt-4 text-xs font-semibold text-slate-900 dark:text-slate-100">
               {hi ? 'प्रमुख कौशल' : 'Core skills'}
             </h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+            <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-slate-700 dark:text-slate-300">
               {rm.skills.map((s, i) => (
                 <li key={i}>{s[language]}</li>
               ))}
@@ -347,6 +351,7 @@ export function CertificatesView({
           <input
             id="verify-cert-id"
             type="text"
+            maxLength={40}
             value={verifyId}
             onChange={(e) => {
               setVerifyId(e.target.value);
@@ -449,7 +454,7 @@ export function PrivacyView({
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
             {hi ? 'जो कभी सहेजा या भेजा नहीं जाता' : 'What is never stored or transmitted'}
           </h2>
-          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-300">
+          <ul className="mt-3 list-disc space-y-1.5 ps-5 text-sm text-slate-700 dark:text-slate-300">
             <li>{hi ? 'पासवर्ड शक्ति जाँच में टाइप किए गए पासवर्ड केवल RAM मेमोरी में रहते हैं।' : 'Passwords typed in the Password Strength Checker stay strictly in memory.'}</li>
             <li>{hi ? 'पेस्ट किए गए फ़िशिंग संदेश या URL कहीं अपलोड या सहेजे नहीं जाते।' : 'Pasted phishing messages and inspected URLs are never uploaded or saved.'}</li>
             <li>{hi ? 'कोई विज्ञापन, कोई ट्रैकिंग कुकी और कोई नकली विज़िटर विश्लेषण नहीं।' : 'No ads, no analytics cookies, and no fabricated visitor counters.'}</li>
@@ -465,6 +470,41 @@ export function PrivacyView({
               ? `वर्तमान में इस ब्राउज़र में ${completedLessonsCount} पूर्ण पाठ और ${certificatesCount} प्रमाण पत्र सहेजे गए हैं (लगभग ${storedBytes} बाइट्स)।`
               : `Currently storing ${completedLessonsCount} completed lessons and ${certificatesCount} certificates in this browser (${storedBytes} bytes).`}
           </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-start text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <th className="py-2 pe-4 font-semibold">{hi ? 'स्टोरेज कुंजी' : 'Storage Key'}</th>
+                  <th className="py-2 pe-4 font-semibold">{hi ? 'सहेजा गया डेटा' : 'Contents Saved'}</th>
+                  <th className="py-2 font-semibold">{hi ? 'बाहर भेजा जाता है?' : 'Transmitted?'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800/70 dark:text-slate-300">
+                <tr>
+                  <td className="py-2.5 pe-4 font-mono-code text-[11px]">{STORAGE_KEY}</td>
+                  <td className="py-2.5 pe-4">
+                    {hi
+                      ? 'भाषा, थीम, लक्ष्य, पूर्ण पाठ/लैब, क्विज़ स्कोर, चेकलिस्ट और स्थानीय प्रमाण पत्र'
+                      : 'Language, theme, learning goal, completed lessons/labs, quiz scores, checklists & local certs'}
+                  </td>
+                  <td className="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                    {hi ? 'नहीं (केवल ब्राउज़र)' : 'No (browser only)'}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pe-4 font-mono-code text-[11px]">{hi ? '(कोई नहीं)' : '(none)'}</td>
+                  <td className="py-2.5 pe-4">
+                    {hi
+                      ? 'पासवर्ड, पेस्ट किए गए SMS/ईमेल, जाँचे गए URL, रिपोर्ट ड्राफ्ट टेक्स्ट'
+                      : 'Entered passwords, pasted SMS/emails, inspected URLs, report draft text'}
+                  </td>
+                  <td className="py-2.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                    {hi ? 'कभी सहेजा नहीं' : 'Never persisted'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           {!confirmOpen ? (
             <button

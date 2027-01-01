@@ -10,14 +10,18 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { getRegionalResource, REGIONAL_RESOURCES } from '../lib/i18n';
+import { getSafeExternalHref } from '../lib/safeUrl';
 import {
   analyzeScamIncident,
   buildComplaintDraft,
   INCIDENT_TYPES,
   type IncidentType,
   type ScamAssessment,
+  type ScamEvidenceChecklist,
   type ScamIncidentInput,
 } from '../lib/scamReporter';
+import { EngineNotice } from './EngineNotice';
+import { MiniCyberCore3D } from './MiniCyberCore3D';
 import type { Language, RegionCode } from '../types';
 
 interface ScamReportCenterProps {
@@ -41,13 +45,23 @@ export function ScamReportCenter({
   const [messageText, setMessageText] = useState('');
   const [moneyLost, setMoneyLost] = useState(false);
   const [amountLost, setAmountLost] = useState('');
-  const [dateObserved, setDateObserved] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateObserved, setDateObserved] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
   const [assessment, setAssessment] = useState<ScamAssessment | null>(null);
   const [draftText, setDraftText] = useState('');
   const [showDraftEditor, setShowDraftEditor] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [evidence, setEvidence] = useState<ScamEvidenceChecklist>({
+    screenshots: false,
+    utrNoted: false,
+    senderSaved: false,
+    bankNotified: false,
+  });
 
   const regionalInfo = getRegionalResource(region);
+  const safeRegionalHref = getSafeExternalHref(regionalInfo.portalUrl) ?? 'https://cybercrime.gov.in/';
 
   const buildInput = (): ScamIncidentInput => ({
     type: incidentType,
@@ -59,11 +73,12 @@ export function ScamReportCenter({
     amountLost,
     dateObserved,
     region,
+    evidence,
   });
 
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = analyzeScamIncident(buildInput());
+    const res = analyzeScamIncident(buildInput(), language);
     setAssessment(res);
     setShowDraftEditor(false);
     setDraftText('');
@@ -71,9 +86,9 @@ export function ScamReportCenter({
   };
 
   const handleGenerateDraft = () => {
-    const activeAssessment = assessment ?? analyzeScamIncident(buildInput());
+    const activeAssessment = assessment ?? analyzeScamIncident(buildInput(), language);
     if (!assessment) setAssessment(activeAssessment);
-    const draft = buildComplaintDraft(buildInput(), activeAssessment);
+    const draft = buildComplaintDraft(buildInput(), activeAssessment, language);
     setDraftText(draft);
     setShowDraftEditor(true);
     setCopied(false);
@@ -114,40 +129,53 @@ export function ScamReportCenter({
     setDraftText('');
     setShowDraftEditor(false);
     setCopied(false);
+    setEvidence({ screenshots: false, utrNoted: false, senderSaved: false, bankNotified: false });
   };
 
   return (
     <div className="animate-view-enter mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div className="max-w-3xl">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <p className="cs-kicker">
+            {hi ? 'आपातकालीन सहायता और ड्राफ्ट निर्माण' : 'Local triage & complaint draft center'}
+          </p>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             {hi ? 'स्मार्ट ठगी पहचान और सरकारी रिपोर्टिंग केंद्र' : 'Smart Scam Detection & Reporting Center'}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {hi
               ? 'संदिग्ध नंबर, कॉल, WhatsApp/SMS संदेश, लिंक या निवेश ठगी का विश्लेषण स्थानीय रूप से करें। शिकायत ड्राफ्ट केवल आपके दिए गए डेटा से बनता है—आपको स्वयं आधिकारिक पोर्टल पर सबमिट करना होता है।'
               : 'Inspect suspicious mobile numbers, WhatsApp/SMS alerts, calls, phishing links, shopping, job, or investment scams privately in your browser. Drafts contain only details you provide and are never auto-submitted.'}
           </p>
-        </div>
 
-        <div className="shrink-0">
-          <label htmlFor="report-region" className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
-            {hi ? 'देश / रिपोर्टिंग क्षेत्र' : 'Reporting region'}
-          </label>
-          <select
-            id="report-region"
-            value={region}
-            onChange={(e) => onChangeRegion(e.target.value as RegionCode)}
-            className="mt-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            {REGIONAL_RESOURCES.map((r) => (
-              <option key={r.region} value={r.region}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <div className="mt-4 max-w-xs">
+            <label htmlFor="report-region" className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {hi ? 'देश / रिपोर्टिंग क्षेत्र' : 'Reporting region'}
+            </label>
+            <select
+              id="report-region"
+              value={region}
+              onChange={(e) => onChangeRegion(e.target.value as RegionCode)}
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              {REGIONAL_RESOURCES.map((r) => (
+                <option key={r.region} value={r.region}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="cs-core-frame h-[168px] w-full sm:h-[188px] lg:col-span-4">
+          <MiniCyberCore3D
+            variant="beacon"
+            className="h-full w-full"
+            label={hi ? '3D रिपोर्टिंग सुरक्षा बीकन' : '3D Incident Response Beacon'}
+          />
         </div>
       </div>
+
+      <EngineNotice mode="rule-based" language={language} />
 
       {/* Quick official destination strip */}
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -202,7 +230,7 @@ export function ScamReportCenter({
               {hi ? `${regionalInfo.label} आधिकारिक पोर्टल` : `Official Portal — ${regionalInfo.label}`}
             </p>
             <a
-              href={regionalInfo.portalUrl}
+              href={safeRegionalHref}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 underline underline-offset-4 dark:text-slate-50"
@@ -251,6 +279,7 @@ export function ScamReportCenter({
               <input
                 id="scam-phone"
                 type="text"
+                maxLength={24}
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="+91 98XXXXXXXX"
@@ -279,6 +308,7 @@ export function ScamReportCenter({
               <input
                 id="scam-url"
                 type="text"
+                maxLength={2048}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="http://example-verify.xyz"
@@ -292,6 +322,7 @@ export function ScamReportCenter({
               <input
                 id="scam-handle"
                 type="text"
+                maxLength={120}
                 value={senderHandle}
                 onChange={(e) => setSenderHandle(e.target.value)}
                 placeholder="@unknown_hr / VM-TEST"
@@ -307,6 +338,7 @@ export function ScamReportCenter({
             <textarea
               id="scam-msg"
               rows={4}
+              maxLength={8000}
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               placeholder={
@@ -331,6 +363,7 @@ export function ScamReportCenter({
             {moneyLost && (
               <input
                 type="text"
+                maxLength={40}
                 value={amountLost}
                 onChange={(e) => setAmountLost(e.target.value)}
                 aria-label={hi ? 'अनुमानित राशि' : 'Approximate amount'}
@@ -339,6 +372,35 @@ export function ScamReportCenter({
               />
             )}
           </div>
+
+          {/* Evidence Checklist */}
+          <fieldset className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+            <legend className="px-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {hi ? 'संकलित साक्ष्य (ड्राफ्ट में शामिल होगा)' : 'Evidence gathered (included in draft)'}
+            </legend>
+            <div className="mt-1 grid grid-cols-1 gap-2 text-xs text-slate-700 sm:grid-cols-2 dark:text-slate-300">
+              {(
+                [
+                  { key: 'screenshots', en: 'Screenshots saved', hi: 'स्क्रीनशॉट सहेजे गए' },
+                  { key: 'senderSaved', en: 'Number / handle saved', hi: 'नंबर / हैंडल सहेजा गया' },
+                  { key: 'utrNoted', en: 'Bank UTR / Ref ID noted', hi: 'बैंक UTR / रेफ़रेंस नोट किया' },
+                  { key: 'bankNotified', en: 'Bank / app notified', hi: 'बैंक / ऐप को सूचित किया' },
+                ] as const
+              ).map((item) => (
+                <label key={item.key} className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(evidence[item.key])}
+                    onChange={(e) =>
+                      setEvidence((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                    }
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                  />
+                  {item[language]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="flex flex-wrap gap-3 pt-2">
             <button
@@ -350,7 +412,7 @@ export function ScamReportCenter({
             <button
               type="button"
               onClick={handleGenerateDraft}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               <FileText className="h-4 w-4" aria-hidden="true" />
               {hi ? 'शिकायत ड्राफ्ट बनाएँ' : 'Generate Complaint'}
@@ -442,7 +504,7 @@ export function ScamReportCenter({
                   <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                     {hi ? 'मिले संदिग्ध पैटर्न' : 'Suspicious patterns matched'}
                   </h3>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-800 dark:text-slate-200">
+                  <ul className="mt-1.5 list-disc space-y-1 ps-5 text-sm text-slate-800 dark:text-slate-200">
                     {assessment.patterns.map((p, i) => (
                       <li key={i}>{p}</li>
                     ))}
@@ -454,7 +516,7 @@ export function ScamReportCenter({
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   {hi ? 'आकलन के कारण' : 'Assessment reasons'}
                 </h3>
-                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-800 dark:text-slate-200">
+                <ul className="mt-1.5 list-disc space-y-1 ps-5 text-sm text-slate-800 dark:text-slate-200">
                   {assessment.reasons.map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}
@@ -465,7 +527,7 @@ export function ScamReportCenter({
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   {hi ? 'सुरक्षा एवं रिपोर्टिंग सुझाव' : 'Safety & reporting recommendations'}
                 </h3>
-                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-800 dark:text-slate-200">
+                <ul className="mt-1.5 list-disc space-y-1 ps-5 text-sm text-slate-800 dark:text-slate-200">
                   {assessment.safetyRecommendations.map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}
@@ -477,7 +539,7 @@ export function ScamReportCenter({
                   {hi ? 'अनुशंसित आधिकारिक पोर्टल' : 'Recommended official destination'}
                 </p>
                 <a
-                  href={assessment.primaryDestination.url}
+                  href={getSafeExternalHref(assessment.primaryDestination.url) ?? safeRegionalHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-sky-800 underline underline-offset-4 dark:text-sky-300"
@@ -516,6 +578,7 @@ export function ScamReportCenter({
               <textarea
                 id="editable-draft"
                 rows={12}
+                maxLength={12000}
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 className="mt-3 w-full rounded-md border border-slate-300 bg-slate-50 p-3 font-mono-code text-xs leading-relaxed text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
@@ -524,7 +587,7 @@ export function ScamReportCenter({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                   {copied ? (hi ? 'कॉपी हुआ' : 'Copied') : hi ? 'ड्राफ्ट कॉपी करें' : 'Copy Complaint'}
@@ -532,13 +595,13 @@ export function ScamReportCenter({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   {hi ? 'ड्राफ्ट डाउनलोड करें' : 'Download Complaint'}
                 </button>
                 <a
-                  href={(assessment?.primaryDestination.url) ?? regionalInfo.portalUrl}
+                  href={getSafeExternalHref(assessment?.primaryDestination.url) ?? safeRegionalHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950"

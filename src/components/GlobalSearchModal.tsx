@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Search, Trash2, X } from 'lucide-react';
+import { COURSES } from '../data/courses';
 import {
   buildSearchIndex,
   SEARCH_SUGGESTIONS,
@@ -47,16 +48,22 @@ export function GlobalSearchModal({
   const [category, setCategory] = useState<SearchCategory>('all');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const index = useMemo(() => buildSearchIndex(), []);
 
   useEffect(() => {
     if (open) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setActiveIndex(0);
       setTimeout(() => inputRef.current?.focus(), 20);
     } else {
       setQuery('');
       setCategory('all');
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
     }
   }, [open]);
 
@@ -118,8 +125,8 @@ export function GlobalSearchModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               hi
-                ? 'टूल, 16 कोर्स, पाठ, ठगी, लैब, करियर या FAQ खोजें...'
-                : 'Search tools, 16 courses, lessons, scams, labs, careers, or FAQ...'
+                ? `टूल, ${COURSES.length} कोर्स, पाठ, ठगी, लैब, करियर या FAQ खोजें...`
+                : `Search tools, ${COURSES.length} courses, lessons, scams, labs, careers, or FAQ...`
             }
             className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
           />
@@ -229,7 +236,7 @@ export function GlobalSearchModal({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => activateResult(item)}
-                  className={`flex w-full items-start justify-between gap-4 px-4 py-2.5 text-left transition-colors ${
+                  className={`flex w-full items-start justify-between gap-4 px-4 py-2.5 text-start transition-colors ${
                     idx === activeIndex
                       ? 'bg-sky-50 dark:bg-sky-950/50'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-900/60'

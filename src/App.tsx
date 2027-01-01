@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { HomeView } from './components/HomeView';
@@ -10,12 +11,24 @@ import { getLanguageMeta, resolveContentLanguage } from './lib/i18n';
 import {
   clearAllAppData,
   DEFAULT_APP_STATE,
+  getLocalIsoDate,
   loadAppState,
   saveAppState,
 } from './lib/storage';
-import type { ActivityEntry, AppView, IssuedCertificate, RegionCode, StoredAppState, ToolId } from './types';
+import type {
+  ActivityEntry,
+  AppView,
+  IssuedCertificate,
+  LearningGoal,
+  RegionCode,
+  StoredAppState,
+  ToolId,
+} from './types';
 
 // Lazy-loaded feature views for faster initial load on older Android phones
+const AmbientCyberField3D = lazy(() =>
+  import('./components/AmbientCyberField3D').then((m) => ({ default: m.AmbientCyberField3D }))
+);
 const AcademyView = lazy(() => import('./components/AcademyView').then((m) => ({ default: m.AcademyView })));
 const DashboardView = lazy(() => import('./components/DashboardView').then((m) => ({ default: m.DashboardView })));
 const GlobalAwarenessView = lazy(() => import('./components/GlobalAwarenessView').then((m) => ({ default: m.GlobalAwarenessView })));
@@ -194,7 +207,7 @@ const VIEW_TITLES: Record<AppView, { en: string; hi: string }> = {
 };
 
 function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalIsoDate();
 }
 
 function addActiveDate(dates: string[]): string[] {
@@ -213,29 +226,67 @@ function pushActivity(
     label,
     timestamp: new Date().toISOString(),
   };
-  return [entry, ...list].slice(0, 12);
+  return [entry, ...list].slice(0, 16);
 }
 
-function readInitialRoute(): { view: AppView; tool: ToolId } {
-  if (typeof window === 'undefined') return { view: 'home', tool: 'url' };
+interface RouteState {
+  view: AppView;
+  tool: ToolId;
+  courseId: string | null;
+  lessonId: string | null;
+  courseMode: 'overview' | 'lesson' | 'quiz';
+  autostart: boolean;
+}
+
+function readInitialRoute(): RouteState {
+  if (typeof window === 'undefined') {
+    return { view: 'home', tool: 'url', courseId: null, lessonId: null, courseMode: 'overview', autostart: false };
+  }
   const params = new URLSearchParams(window.location.search);
   const rawView = params.get('view')?.trim();
   const rawTool = params.get('tool') as ToolId | null;
+  const rawCourse = params.get('course')?.trim() || null;
+  const rawLesson = params.get('lesson')?.trim() || null;
+  const rawMode = params.get('mode');
+  const autostart = params.get('autostart') === '1';
+  const pathname = window.location.pathname;
+  const isRootPath = pathname === '/' || pathname === '/index.html';
   let view: AppView = 'home';
-  if (rawView) {
+  if (!isRootPath) {
+    view = 'not-found';
+  } else if (rawView) {
     view = VALID_VIEWS.includes(rawView as AppView) ? (rawView as AppView) : 'not-found';
   }
+  const validCourseId = rawCourse && COURSES.some((c) => c.id === rawCourse) ? rawCourse : null;
+  const courseMode: 'overview' | 'lesson' | 'quiz' =
+    rawMode === 'quiz' ? 'quiz' : rawMode === 'lesson' || rawLesson ? 'lesson' : 'overview';
   return {
     view,
     tool: rawTool && VALID_TOOLS.includes(rawTool) ? rawTool : 'url',
+    courseId: validCourseId,
+    lessonId: validCourseId ? rawLesson : null,
+    courseMode,
+    autostart,
   };
 }
 
 export default function App() {
   const initialRoute = useMemo(() => readInitialRoute(), []);
-  const [appState, setAppState] = useState<StoredAppState>(() => loadAppState());
+  const [appState, setAppState] = useState<StoredAppState>(() => {
+    const loaded = loadAppState();
+    return initialRoute.autostart ? { ...loaded, onboardingCompleted: true } : loaded;
+  });
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [activeTool, setActiveTool] = useState<ToolId>(initialRoute.tool);
+  const [courseContext, setCourseContext] = useState<{
+    courseId: string | null;
+    lessonId: string | null;
+    mode: 'overview' | 'lesson' | 'quiz';
+  }>({
+    courseId: initialRoute.courseId,
+    lessonId: initialRoute.lessonId,
+    mode: initialRoute.courseMode,
+  });
   const [searchOpen, setSearchOpen] = useState(false);
   const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [showTop, setShowTop] = useState(false);
@@ -283,7 +334,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Sync URL query params for bookmarking & reload fidelity
+  // Sync URL query params using pushState for working browser Back/Forward
   useEffect(() => {
     if (typeof window === 'undefined' || activeView === 'not-found') return;
     const params = new URLSearchParams();
@@ -293,13 +344,42 @@ export default function App() {
     if (activeView === 'tools' && activeTool !== 'url') {
       params.set('tool', activeTool);
     }
+    if (activeView === 'academy' && courseContext.courseId) {
+      params.set('course', courseContext.courseId);
+      if (courseContext.lessonId && courseContext.mode === 'lesson') {
+        params.set('lesson', courseContext.lessonId);
+      } else if (courseContext.mode === 'quiz') {
+        params.set('mode', 'quiz');
+      }
+    }
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.replaceState(null, '', nextUrl);
-  }, [activeView, activeTool]);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
+  }, [activeView, activeTool, courseContext]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readInitialRoute();
+      setActiveView(next.view);
+      setActiveTool(next.tool);
+      setCourseContext({
+        courseId: next.courseId,
+        lessonId: next.lessonId,
+        mode: next.courseMode,
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const navigate = (view: AppView) => {
     setActiveView(view);
+    if (view !== 'academy') {
+      setCourseContext({ courseId: null, lessonId: null, mode: 'overview' });
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
@@ -307,6 +387,49 @@ export default function App() {
     setActiveTool(toolId);
     setActiveView('tools');
     window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const openCourse = (
+    courseId: string,
+    lessonId?: string,
+    mode: 'overview' | 'lesson' | 'quiz' = 'overview'
+  ) => {
+    setCourseContext({ courseId, lessonId: lessonId ?? null, mode });
+    setActiveView('academy');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleCompleteOnboarding = (
+    goal: LearningGoal,
+    dailyGoalLessons: number,
+    openDashboard: boolean
+  ) => {
+    setAppState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      learningGoal: goal,
+      dailyGoalLessons,
+    }));
+    if (openDashboard) {
+      navigate('dashboard');
+    }
+  };
+
+  const handleDismissOnboarding = () => {
+    setAppState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      learningGoal: prev.learningGoal ?? 'everyday',
+    }));
+  };
+
+  const handleSelectGoal = (goal: LearningGoal, dailyGoalLessons: number) => {
+    setAppState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      learningGoal: goal,
+      dailyGoalLessons,
+    }));
   };
 
   const toggleItem = (list: string[], id: string): string[] =>
@@ -459,7 +582,11 @@ export default function App() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-[#0B111A] dark:text-slate-100">
+    <div className="cs-app-canvas relative flex min-h-screen flex-col">
+      <Suspense fallback={null}>
+        <AmbientCyberField3D theme={appState.theme} />
+      </Suspense>
+
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -483,161 +610,174 @@ export default function App() {
         onOpenSearch={() => setSearchOpen(true)}
       />
 
-      <main id="main-content" className="flex-1">
-        {activeView === 'home' && (
-          <HomeView
-            language={appState.language}
-            locale={appState.locale}
-            completedLessonsCount={appState.completedLessons.length}
-            totalLessonsCount={totalLessonsCount}
-            onNavigate={navigate}
-            onOpenTool={openTool}
-          />
-        )}
-
-        <Suspense fallback={viewFallback}>
-          {activeView === 'tools' && (
-            <ToolsView
-              language={appState.language}
-              activeTool={activeTool}
-              onSelectTool={setActiveTool}
-              privacyChecklistDone={appState.privacyChecklistDone}
-              onTogglePrivacyItem={(id) =>
-                setAppState((prev) => ({
-                  ...prev,
-                  privacyChecklistDone: toggleItem(prev.privacyChecklistDone, id),
-                }))
-              }
-              websiteChecklistDone={appState.websiteChecklistDone}
-              onToggleWebsiteItem={(id) =>
-                setAppState((prev) => ({
-                  ...prev,
-                  websiteChecklistDone: toggleItem(prev.websiteChecklistDone, id),
-                }))
-              }
-            />
-          )}
-
-          {activeView === 'workbench' && (
-            <SecurityWorkbenchView
-              language={appState.language}
-              incidentStepsDone={appState.incidentStepsDone}
-              onToggleIncidentStep={(id) =>
-                setAppState((prev) => ({
-                  ...prev,
-                  incidentStepsDone: toggleItem(prev.incidentStepsDone, id),
-                }))
-              }
-              onNavigate={navigate}
-              onOpenTool={openTool}
-            />
-          )}
-
-          {activeView === 'report' && (
-            <ScamReportCenter
-              language={appState.language}
-              region={appState.region}
-              onChangeRegion={handleChangeRegion}
-              onDraftCreated={handleReportDraftCreated}
-            />
-          )}
-
-          {activeView === 'global' && (
-            <GlobalAwarenessView
-              language={appState.language}
-              region={appState.region}
-              onChangeRegion={handleChangeRegion}
-              onNavigate={navigate}
-            />
-          )}
-
-          {activeView === 'solutions' && (
-            <SolutionsView
-              language={appState.language}
-              onNavigate={navigate}
-              onOpenTool={openTool}
-            />
-          )}
-
-          {activeView === 'academy' && (
-            <AcademyView
-              language={appState.language}
-              completedLessons={appState.completedLessons}
-              quizBestScores={appState.quizBestScores}
-              onMarkLessonComplete={handleMarkLessonComplete}
-              onRecordQuizScore={handleRecordQuizScore}
-              onGoToCertificates={() => navigate('certificates')}
-            />
-          )}
-
-          {activeView === 'labs' && (
-            <LabsView
-              language={appState.language}
-              completedLabs={appState.completedLabs}
-              onMarkLabComplete={handleMarkLabComplete}
-            />
-          )}
-
-          {activeView === 'scams' && <ScamsView language={appState.language} />}
-
-          {activeView === 'tutor' && (
-            <TutorView
-              language={appState.language}
-              onNavigate={navigate}
-              onOpenTool={openTool}
-            />
-          )}
-
-          {activeView === 'careers' && <CareersView language={appState.language} />}
-
-          {activeView === 'certificates' && (
-            <CertificatesView
-              language={appState.language}
-              completedLessons={appState.completedLessons}
-              quizBestScores={appState.quizBestScores}
-              certificates={appState.certificates}
-              onIssueCertificate={handleIssueCertificate}
-            />
-          )}
-
-          {activeView === 'articles' && <ArticlesView language={appState.language} />}
-
-          {activeView === 'dashboard' && (
-            <DashboardView
+      <main id="main-content" className="relative z-10 flex-1">
+        <ErrorBoundary language={appState.language} onGoHome={() => navigate('home')}>
+          {activeView === 'home' && (
+            <HomeView
               language={appState.language}
               locale={appState.locale}
               appState={appState}
-              totalLessons={totalLessonsCount}
-              onToggleChallenge={handleToggleChallenge}
-              onNavigate={navigate}
-            />
-          )}
-
-          {activeView === 'hub' && (
-            <LearningHubView
-              language={appState.language}
-              masteredFlashcards={appState.masteredFlashcards}
-              onToggleFlashcardMastered={handleToggleFlashcardMastered}
-            />
-          )}
-
-          {activeView === 'privacy' && (
-            <PrivacyView
-              language={appState.language}
               completedLessonsCount={appState.completedLessons.length}
-              certificatesCount={appState.certificates.length}
-              onClearAllData={handleClearAllData}
+              totalLessonsCount={totalLessonsCount}
+              onCompleteOnboarding={handleCompleteOnboarding}
+              onDismissOnboarding={handleDismissOnboarding}
+              onSwitchLanguage={(lang) => handleSelectLocale(lang)}
+              onOpenCourse={openCourse}
+              onNavigate={navigate}
+              onOpenTool={openTool}
             />
           )}
 
-          {INFO_VIEWS.includes(activeView) && (
-            <InfoPagesView
-              view={activeView}
-              language={appState.language}
-              onNavigate={navigate}
-            />
-          )}
-        </Suspense>
+          <Suspense fallback={viewFallback}>
+            {activeView === 'tools' && (
+              <ToolsView
+                language={appState.language}
+                activeTool={activeTool}
+                onSelectTool={setActiveTool}
+                privacyChecklistDone={appState.privacyChecklistDone}
+                onTogglePrivacyItem={(id) =>
+                  setAppState((prev) => ({
+                    ...prev,
+                    privacyChecklistDone: toggleItem(prev.privacyChecklistDone, id),
+                  }))
+                }
+                websiteChecklistDone={appState.websiteChecklistDone}
+                onToggleWebsiteItem={(id) =>
+                  setAppState((prev) => ({
+                    ...prev,
+                    websiteChecklistDone: toggleItem(prev.websiteChecklistDone, id),
+                  }))
+                }
+              />
+            )}
+
+            {activeView === 'workbench' && (
+              <SecurityWorkbenchView
+                language={appState.language}
+                incidentStepsDone={appState.incidentStepsDone}
+                onToggleIncidentStep={(id) =>
+                  setAppState((prev) => ({
+                    ...prev,
+                    incidentStepsDone: toggleItem(prev.incidentStepsDone, id),
+                  }))
+                }
+                onNavigate={navigate}
+                onOpenTool={openTool}
+              />
+            )}
+
+            {activeView === 'report' && (
+              <ScamReportCenter
+                language={appState.language}
+                region={appState.region}
+                onChangeRegion={handleChangeRegion}
+                onDraftCreated={handleReportDraftCreated}
+              />
+            )}
+
+            {activeView === 'global' && (
+              <GlobalAwarenessView
+                language={appState.language}
+                region={appState.region}
+                onChangeRegion={handleChangeRegion}
+                onNavigate={navigate}
+              />
+            )}
+
+            {activeView === 'solutions' && (
+              <SolutionsView
+                language={appState.language}
+                onNavigate={navigate}
+                onOpenTool={openTool}
+              />
+            )}
+
+            {activeView === 'academy' && (
+              <AcademyView
+                language={appState.language}
+                completedLessons={appState.completedLessons}
+                quizBestScores={appState.quizBestScores}
+                initialCourseId={courseContext.courseId}
+                initialLessonId={courseContext.lessonId}
+                initialMode={courseContext.mode}
+                onCourseContextChange={setCourseContext}
+                onMarkLessonComplete={handleMarkLessonComplete}
+                onRecordQuizScore={handleRecordQuizScore}
+                onGoToCertificates={() => navigate('certificates')}
+              />
+            )}
+
+            {activeView === 'labs' && (
+              <LabsView
+                language={appState.language}
+                completedLabs={appState.completedLabs}
+                onMarkLabComplete={handleMarkLabComplete}
+              />
+            )}
+
+            {activeView === 'scams' && <ScamsView language={appState.language} />}
+
+            {activeView === 'tutor' && (
+              <TutorView
+                language={appState.language}
+                onNavigate={navigate}
+                onOpenTool={openTool}
+              />
+            )}
+
+            {activeView === 'careers' && <CareersView language={appState.language} />}
+
+            {activeView === 'certificates' && (
+              <CertificatesView
+                language={appState.language}
+                completedLessons={appState.completedLessons}
+                quizBestScores={appState.quizBestScores}
+                certificates={appState.certificates}
+                onIssueCertificate={handleIssueCertificate}
+              />
+            )}
+
+            {activeView === 'articles' && <ArticlesView language={appState.language} />}
+
+            {activeView === 'dashboard' && (
+              <DashboardView
+                language={appState.language}
+                locale={appState.locale}
+                appState={appState}
+                totalLessons={totalLessonsCount}
+                onToggleChallenge={handleToggleChallenge}
+                onSelectGoal={handleSelectGoal}
+                onOpenCourse={openCourse}
+                onNavigate={navigate}
+              />
+            )}
+
+            {activeView === 'hub' && (
+              <LearningHubView
+                language={appState.language}
+                masteredFlashcards={appState.masteredFlashcards}
+                onToggleFlashcardMastered={handleToggleFlashcardMastered}
+              />
+            )}
+
+            {activeView === 'privacy' && (
+              <PrivacyView
+                language={appState.language}
+                completedLessonsCount={appState.completedLessons.length}
+                certificatesCount={appState.certificates.length}
+                onClearAllData={handleClearAllData}
+              />
+            )}
+
+            {INFO_VIEWS.includes(activeView) && (
+              <InfoPagesView
+                view={activeView}
+                language={appState.language}
+                onNavigate={navigate}
+              />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <Footer language={appState.language} onNavigate={navigate} />

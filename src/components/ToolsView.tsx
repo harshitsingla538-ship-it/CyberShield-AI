@@ -1,16 +1,25 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   Info,
+  KeyRound,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { analyzeUrl, type UrlAnalysisResult } from '../lib/urlAnalyzer';
-import { analyzePhishingMessage, type PhishingAnalysisResult } from '../lib/phishingAnalyzer';
-import { analyzePassword } from '../lib/passwordAnalyzer';
+import {
+  analyzePhishingMessage,
+  type MessageChannel,
+  type PhishingAnalysisResult,
+} from '../lib/phishingAnalyzer';
+import { analyzePassword, generateSafeSamplePassphrase } from '../lib/passwordAnalyzer';
+import { EngineNotice } from './EngineNotice';
+import { MiniCyberCore3D } from './MiniCyberCore3D';
 import {
   DEEPFAKE_CLUES,
   PRIVACY_CHECKLIST,
@@ -54,9 +63,11 @@ export function ToolsView({
   // Tool 1: URL checker state (kept strictly in React memory)
   const [urlInput, setUrlInput] = useState('');
   const [urlResult, setUrlResult] = useState<UrlAnalysisResult | null>(null);
+  const [defangedCopied, setDefangedCopied] = useState(false);
 
   // Tool 2: Phishing detector state (never saved to localStorage)
   const [msgInput, setMsgInput] = useState('');
+  const [msgChannel, setMsgChannel] = useState<MessageChannel>('general');
   const [msgResult, setMsgResult] = useState<PhishingAnalysisResult | null>(null);
 
   // Optional live local heuristic evaluation as the user types (zero network calls)
@@ -65,6 +76,7 @@ export function ToolsView({
   // Tool 3: Password strength state (never saved, logged, or sent)
   const [pwInput, setPwInput] = useState('');
   const [pwVisible, setPwVisible] = useState(false);
+  const [pwNotice, setPwNotice] = useState('');
   const pwResult = useMemo(() => analyzePassword(pwInput), [pwInput]);
 
   // Tool 8: Scam explainer scenario
@@ -126,12 +138,31 @@ export function ToolsView({
 
   const handleUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setDefangedCopied(false);
     setUrlResult(analyzeUrl(urlInput));
   };
 
   const handleMsgSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setMsgResult(analyzePhishingMessage(msgInput));
+    setMsgResult(analyzePhishingMessage(msgInput, msgChannel));
+  };
+
+  const handleCopyDefanged = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDefangedCopied(true);
+      setTimeout(() => setDefangedCopied(false), 1800);
+    } catch {
+      setDefangedCopied(false);
+    }
+  };
+
+  const handleInspectEmbeddedUrl = (rawUrl: string) => {
+    const clean = rawUrl.startsWith('www.') ? `https://${rawUrl}` : rawUrl;
+    setUrlInput(clean);
+    setUrlResult(analyzeUrl(clean));
+    setDefangedCopied(false);
+    onSelectTool('url');
   };
 
   const privacyDoneCount = PRIVACY_CHECKLIST.filter((i) => privacyChecklistDone.includes(i.id)).length;
@@ -142,15 +173,27 @@ export function ToolsView({
 
   return (
     <div className="animate-view-enter mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="max-w-3xl">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          {hi ? 'साइबर सुरक्षा टूल' : 'Cybersecurity Tools'}
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {hi
-            ? 'ये सभी जाँच टूल पूरी तरह आपके ब्राउज़र के भीतर चलते हैं। आपका कोई भी पासवर्ड, लिंक या संदेश किसी सर्वर पर नहीं भेजा जाता।'
-            : 'All eight tools execute strictly inside your browser for privacy. Passwords and pasted messages are never transmitted or saved.'}
-        </p>
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <p className="cs-kicker">
+            {hi ? 'गोपनीयता-प्रथम जांच उपकरण' : 'Local browser inspection suite'}
+          </p>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            {hi ? 'साइबर सुरक्षा टूल' : 'Cybersecurity Tools'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {hi
+              ? 'ये सभी जाँच टूल पूरी तरह आपके ब्राउज़र के भीतर चलते हैं। आपका कोई भी पासवर्ड, लिंक या संदेश किसी सर्वर पर नहीं भेजा जाता।'
+              : 'All eight tools execute strictly inside your browser for privacy. Passwords and pasted messages are never transmitted or saved.'}
+          </p>
+        </div>
+        <div className="cs-core-frame h-[156px] w-full sm:h-[176px] lg:col-span-4">
+          <MiniCyberCore3D
+            variant="scanner"
+            className="h-full w-full"
+            label={hi ? '3D जांच स्कैनर' : '3D Inspection Scanner'}
+          />
+        </div>
       </div>
 
       {/* Interactive Tool Selector Tabs */}
@@ -193,6 +236,8 @@ export function ToolsView({
                 : 'Inspect link structure for lookalike brands, unencrypted HTTP, @ tricks, IP hosts, shorteners, and executable downloads.'}
             </p>
 
+            <EngineNotice mode="rule-based" language={language} />
+
             <form onSubmit={handleUrlSubmit} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="url-check-input" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
@@ -202,10 +247,14 @@ export function ToolsView({
                   <input
                     id="url-check-input"
                     type="text"
+                    maxLength={2048}
+                    autoComplete="off"
+                    spellCheck={false}
                     value={urlInput}
                     onChange={(e) => {
                       const next = e.target.value;
                       setUrlInput(next);
+                      setDefangedCopied(false);
                       if (liveCheck) {
                         setUrlResult(next.trim() ? analyzeUrl(next) : null);
                       }
@@ -313,17 +362,63 @@ export function ToolsView({
                         </span>
                       </div>
                       <span className="font-mono-code text-xs text-slate-600 dark:text-slate-400">
-                        {hi ? 'जोखिम संकेतक स्कोर:' : 'Heuristic indicator:'} {urlResult.riskScore}/100
+                        {hi ? 'जोखिम संकेतक:' : 'Heuristic score:'} {urlResult.riskScore}/100 ·{' '}
+                        {hi ? 'विश्वास:' : 'Confidence:'}{' '}
+                        {urlResult.confidence === 'high'
+                          ? hi ? 'उच्च' : 'High'
+                          : urlResult.confidence === 'medium'
+                          ? hi ? 'मध्यम' : 'Medium'
+                          : hi ? 'कम' : 'Low'}
                       </span>
                     </div>
 
-                    {urlResult.hostname && (
-                      <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
-                        {hi ? 'पहचाना गया डोमेन: ' : 'Parsed hostname: '}
-                        <span className="font-mono-code font-medium text-slate-900 dark:text-slate-100">
-                          {urlResult.hostname}
+                    {/* URL Anatomy breakdown */}
+                    {urlResult.anatomy && (
+                      <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-md border border-slate-200 bg-white p-3.5 text-xs sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-950/70">
+                        <div>
+                          <p className="text-slate-500 dark:text-slate-400">{hi ? 'प्रोटोकॉल' : 'Protocol'}</p>
+                          <p className="mt-0.5 font-mono-code font-semibold text-slate-900 dark:text-slate-100">
+                            {urlResult.anatomy.protocol}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 dark:text-slate-400">{hi ? 'सबडोमेन (उपसर्ग)' : 'Subdomain'}</p>
+                          <p className="mt-0.5 truncate font-mono-code font-medium text-slate-700 dark:text-slate-300">
+                            {urlResult.anatomy.subdomain || '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 dark:text-slate-400">{hi ? 'असली मुख्य डोमेन' : 'Registered Domain'}</p>
+                          <p className="mt-0.5 truncate font-mono-code font-bold text-sky-700 dark:text-cyan-400">
+                            {urlResult.anatomy.registeredDomain}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 dark:text-slate-400">{hi ? 'पथ / पोर्ट' : 'Path / Port'}</p>
+                          <p className="mt-0.5 truncate font-mono-code text-slate-700 dark:text-slate-300">
+                            {urlResult.anatomy.path}
+                            {urlResult.anatomy.port ? ` :${urlResult.anatomy.port}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Defanged safe copy box */}
+                    {urlResult.defangedUrl && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                        <span className="truncate font-mono-code text-slate-700 dark:text-slate-300">
+                          {hi ? 'सुरक्षित रूप (Defanged): ' : 'Safe non-clickable form: '}
+                          {urlResult.defangedUrl}
                         </span>
-                      </p>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyDefanged(urlResult.defangedUrl)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          {defangedCopied ? <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                          {defangedCopied ? (hi ? 'कॉपी हुआ' : 'Copied') : hi ? 'सुरक्षित कॉपी' : 'Copy Safe'}
+                        </button>
+                      </div>
                     )}
 
                     <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
@@ -334,16 +429,34 @@ export function ToolsView({
                       <ul className="mt-4 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
                         {urlResult.signals.map((sig) => (
                           <li key={sig.id} className="text-sm">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">
-                              {sig.severity === 'danger' ? '▲ ' : sig.severity === 'warning' ? '! ' : '· '}
-                              {hi ? sig.titleHi : sig.titleEn}
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="font-semibold text-slate-900 dark:text-slate-100">
+                                {sig.severity === 'danger' ? '▲ ' : sig.severity === 'warning' ? '! ' : '· '}
+                                {hi ? sig.titleHi : sig.titleEn}
+                              </p>
+                              <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                                +{sig.points}
+                              </span>
+                            </div>
                             <p className="mt-0.5 text-slate-600 dark:text-slate-300">
                               {hi ? sig.detailHi : sig.detailEn}
                             </p>
                           </li>
                         ))}
                       </ul>
+                    )}
+
+                    {(hi ? urlResult.whatToDoHi : urlResult.whatToDoEn).length > 0 && (
+                      <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          {hi ? 'आपको अब क्या करना चाहिए:' : 'What you should do next:'}
+                        </p>
+                        <ol className="mt-1.5 list-decimal space-y-1 ps-5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                          {(hi ? urlResult.whatToDoHi : urlResult.whatToDoEn).map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
                     )}
                   </>
                 )}
@@ -370,7 +483,43 @@ export function ToolsView({
                 : 'Paste a suspicious SMS, WhatsApp text, or email to inspect common scam triggers locally. Nothing is ever uploaded or saved.'}
             </p>
 
+            <EngineNotice mode="rule-based" language={language} />
+
             <form onSubmit={handleMsgSubmit} className="mt-6 space-y-4">
+              {/* Channel selector */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {hi ? 'संदेश का माध्यम:' : 'Message source:'}
+                </span>
+                {(
+                  [
+                    { id: 'general', en: 'Any / General', hi: 'कोई भी' },
+                    { id: 'sms', en: 'SMS', hi: 'SMS' },
+                    { id: 'whatsapp', en: 'WhatsApp', hi: 'WhatsApp' },
+                    { id: 'email', en: 'Email', hi: 'ईमेल' },
+                  ] as const
+                ).map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    aria-pressed={msgChannel === ch.id}
+                    onClick={() => {
+                      setMsgChannel(ch.id);
+                      if (liveCheck && msgInput.trim()) {
+                        setMsgResult(analyzePhishingMessage(msgInput, ch.id));
+                      }
+                    }}
+                    className={`min-h-[34px] rounded-md border px-3 text-xs font-semibold transition-colors ${
+                      msgChannel === ch.id
+                        ? 'border-sky-600 bg-sky-600 text-white dark:border-cyan-400 dark:bg-cyan-400 dark:text-slate-950'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {ch[language]}
+                  </button>
+                ))}
+              </div>
+
               <div>
                 <label htmlFor="phishing-input" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
                   {hi ? 'संदिग्ध संदेश का टेक्स्ट' : 'Suspicious message text'}
@@ -378,12 +527,13 @@ export function ToolsView({
                 <textarea
                   id="phishing-input"
                   rows={5}
+                  maxLength={8000}
                   value={msgInput}
                   onChange={(e) => {
                     const next = e.target.value;
                     setMsgInput(next);
                     if (liveCheck) {
-                      setMsgResult(next.trim() ? analyzePhishingMessage(next) : null);
+                      setMsgResult(next.trim() ? analyzePhishingMessage(next, msgChannel) : null);
                     }
                   }}
                   placeholder={
@@ -409,7 +559,7 @@ export function ToolsView({
                       const sample =
                         'URGENT: Dear customer, your bank account KYC is suspended today. Share your OTP immediately or install AnyDesk via bit.ly/demo-kyc to avoid blocking.';
                       setMsgInput(sample);
-                      setMsgResult(analyzePhishingMessage(sample));
+                      setMsgResult(analyzePhishingMessage(sample, msgChannel));
                     }}
                     className="text-xs font-medium text-slate-600 underline hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400"
                   >
@@ -437,7 +587,7 @@ export function ToolsView({
                       const enabled = e.target.checked;
                       setLiveCheck(enabled);
                       if (enabled && msgInput.trim()) {
-                        setMsgResult(analyzePhishingMessage(msgInput));
+                        setMsgResult(analyzePhishingMessage(msgInput, msgChannel));
                       }
                     }}
                     className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
@@ -491,12 +641,42 @@ export function ToolsView({
                   </ul>
                 )}
 
+                {msgResult.urlFindings.length > 0 && (
+                  <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {hi ? 'संदेश में पाए गए लिंक (सुरक्षित रूप में):' : 'Links detected inside message (defanged):'}
+                    </p>
+                    {msgResult.urlFindings.map((uf) => (
+                      <div
+                        key={uf.rawUrl}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/70"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono-code font-semibold text-slate-900 dark:text-slate-100">
+                            {uf.defangedUrl}
+                          </p>
+                          <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+                            {hi ? uf.topReasonHi : uf.topReasonEn} ({uf.riskScore}/100)
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleInspectEmbeddedUrl(uf.rawUrl)}
+                          className="shrink-0 rounded border border-sky-600 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-cyan-400 dark:text-cyan-400 dark:hover:bg-cyan-950/40"
+                        >
+                          {hi ? 'URL जाँचें →' : 'Inspect URL →'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {(hi ? msgResult.nextStepsHi : msgResult.nextStepsEn).length > 0 && (
                   <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                       {hi ? 'सुझाए गए अगले कदम:' : 'Recommended next steps:'}
                     </p>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+                    <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-slate-700 dark:text-slate-300">
                       {(hi ? msgResult.nextStepsHi : msgResult.nextStepsEn).map((step) => (
                         <li key={step}>{step}</li>
                       ))}
@@ -519,18 +699,50 @@ export function ToolsView({
                 : 'Nothing typed here is ever transmitted, logged, or stored. For best hygiene, test made-up examples rather than your real banking password.'}
             </p>
 
+            <EngineNotice mode="local-math" language={language} />
+
             <div className="mt-6 max-w-xl">
-              <label htmlFor="pw-check-input" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
-                {hi ? 'उदाहरण पासवर्ड या पासफ़्रेज़ लिखें' : 'Type a sample password or passphrase'}
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="pw-check-input" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
+                  {hi ? 'उदाहरण पासवर्ड या पासफ़्रेज़ लिखें' : 'Type a sample password or passphrase'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      setPwInput(generateSafeSamplePassphrase(4));
+                      setPwVisible(true);
+                      setPwNotice(
+                        hi
+                          ? 'यह उदाहरण Web Crypto द्वारा केवल मेमोरी में बनाया गया है।'
+                          : 'Generated locally in memory via Web Crypto CSPRNG.'
+                      );
+                    } catch {
+                      setPwNotice(hi ? 'इस ब्राउज़र में सुरक्षित रैंडम उपलब्ध नहीं।' : 'Secure random unavailable.');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" aria-hidden="true" />
+                  {hi ? 'सुरक्षित उदाहरण बनाएँ' : 'Generate Sample Passphrase'}
+                </button>
+              </div>
               <div className="mt-2 flex items-center gap-2">
                 <input
                   id="pw-check-input"
                   type={pwVisible ? 'text' : 'password'}
-                  autoComplete="off"
+                  maxLength={128}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   spellCheck={false}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
                   value={pwInput}
-                  onChange={(e) => setPwInput(e.target.value)}
+                  onChange={(e) => {
+                    setPwInput(e.target.value);
+                    if (pwNotice) setPwNotice('');
+                  }}
                   placeholder={hi ? 'जैसे: Mango-River-Cloud-47!' : 'e.g. River-Mango-Bicycle-47!'}
                   className="font-mono-code w-full rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
@@ -538,11 +750,14 @@ export function ToolsView({
                   type="button"
                   onClick={() => setPwVisible((v) => !v)}
                   aria-label={pwVisible ? (hi ? 'पासवर्ड छुपाएँ' : 'Hide password') : (hi ? 'पासवर्ड दिखाएँ' : 'Show password')}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   {pwVisible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
+              {pwNotice && (
+                <p className="mt-1.5 text-xs text-sky-700 dark:text-cyan-400">{pwNotice}</p>
+              )}
 
               {/* Strength meter */}
               <div className="mt-5">
@@ -609,11 +824,18 @@ export function ToolsView({
                 </div>
               )}
 
+              <p className="mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {hi ? pwResult.guidanceHi : pwResult.guidanceEn}
+              </p>
+
               {pwInput && (
                 <button
                   type="button"
-                  onClick={() => setPwInput('')}
-                  className="mt-4 text-xs font-medium text-slate-600 underline hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  onClick={() => {
+                    setPwInput('');
+                    setPwNotice('');
+                  }}
+                  className="mt-3 text-xs font-medium text-slate-600 underline hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 >
                   {hi ? 'मेमोरी से तुरंत साफ़ करें' : 'Clear from memory now'}
                 </button>
@@ -651,7 +873,7 @@ export function ToolsView({
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {item.label[language]}
-                        <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                        <span className="ms-2 text-xs font-normal text-slate-500 dark:text-slate-400">
                           · {item.category[language]}
                         </span>
                       </p>
@@ -695,7 +917,7 @@ export function ToolsView({
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {item.label[language]}
-                        <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                        <span className="ms-2 text-xs font-normal text-slate-500 dark:text-slate-400">
                           · {item.category[language]}
                         </span>
                       </p>
@@ -720,6 +942,7 @@ export function ToolsView({
                 ? 'यहाँ केवल वे वास्तविक संकेत दिखाए गए हैं जो आपका ब्राउज़र इस पेज को देखने देता है। यह आपके डिवाइस के अन्य ऐप्स या फ़ाइलों को स्कैन नहीं कर सकता।'
                 : 'Shows only real properties exposed to this web page by your browser. No website can inspect your full device, installed apps, or local files.'}
             </p>
+            <EngineNotice mode="browser-signal" language={language} />
             <div className="mt-6 divide-y divide-slate-200 dark:divide-slate-800">
               {browserChecks.map((check) => (
                 <div key={check.label} className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
@@ -750,6 +973,7 @@ export function ToolsView({
                 ? 'ईमानदार सीमा सूचना: CyberShield AI कोई स्वचालित AI डीपफेक वीडियो/ऑडियो डिटेक्टर नहीं चलाता। यह मार्गदर्शिका आपको नकली मीडिया के सामान्य संकेत और सत्यापन के उपाय सिखाती है।'
                 : 'Honest limitation: CyberShield AI does not run automated AI deepfake detection on uploaded videos or audio. Use these practical inspection cues and always verify through a trusted second channel.'}
             </p>
+            <EngineNotice mode="educational" language={language} />
             <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
               {DEEPFAKE_CLUES.map((clue) => (
                 <div

@@ -103,12 +103,17 @@ export interface ActivityEntry {
   timestamp: string;
 }
 
+export type LearningGoal = 'everyday' | 'student' | 'family' | 'builder';
+
 export interface StoredAppState {
   language: Language;
   locale: string;
   region: RegionCode;
   theme: ThemeMode;
   easyReading: boolean;
+  onboardingCompleted: boolean;
+  learningGoal: LearningGoal | null;
+  dailyGoalLessons: number;
   completedLessons: string[];
   quizBestScores: Record<string, number>;
   completedLabs: string[];

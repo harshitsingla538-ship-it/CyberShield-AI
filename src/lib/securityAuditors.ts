@@ -251,10 +251,15 @@ export function auditHttpHeaders(rawHeaders: string): HeaderAuditResult {
   const items: HeaderAuditItem[] = [
     check(
       'Content-Security-Policy',
-      (v) =>
-        /unsafe-inline|unsafe-eval|\*/i.test(v)
-          ? { status: 'weak', recommendation: 'Remove unsafe-inline/unsafe-eval or broad wildcards where possible.' }
-          : { status: 'good', recommendation: 'CSP is present without unsafe-inline/eval or wildcard sources.' },
+      (v) => {
+        if (/unsafe-inline|unsafe-eval|\*/i.test(v)) {
+          return { status: 'weak', recommendation: 'Remove unsafe-inline/unsafe-eval or broad wildcards where possible.' };
+        }
+        if (!/\bdefault-src\b|\bscript-src\b/i.test(v)) {
+          return { status: 'weak', recommendation: "Add explicit default-src 'self' (and object-src 'none'; frame-ancestors 'none') directives." };
+        }
+        return { status: 'good', recommendation: 'CSP defines source directives without unsafe-inline/eval or wildcards.' };
+      },
       'Add a Content-Security-Policy header to limit XSS and unauthorized script origins.',
       "Content-Security-Policy: default-src 'self'; object-src 'none'; frame-ancestors 'none'"
     ),
@@ -273,7 +278,7 @@ export function auditHttpHeaders(rawHeaders: string): HeaderAuditResult {
     check(
       'X-Content-Type-Options',
       (v) =>
-        v.toLowerCase().includes('nosniff')
+        v.trim().toLowerCase() === 'nosniff'
           ? { status: 'good', recommendation: 'Prevents MIME-type sniffing.' }
           : { status: 'weak', recommendation: 'Set value strictly to nosniff.' },
       'Add X-Content-Type-Options: nosniff to stop MIME confusion.',
@@ -290,16 +295,28 @@ export function auditHttpHeaders(rawHeaders: string): HeaderAuditResult {
     ),
     check(
       'Referrer-Policy',
-      (v) =>
-        /no-referrer|strict-origin|same-origin/i.test(v)
+      (v) => {
+        const tokens = v.toLowerCase().split(',').map((t) => t.trim()).filter(Boolean);
+        const effective = tokens[tokens.length - 1] ?? '';
+        const strongPolicies = new Set([
+          'no-referrer',
+          'same-origin',
+          'strict-origin',
+          'strict-origin-when-cross-origin',
+        ]);
+        return strongPolicies.has(effective)
           ? { status: 'good', recommendation: 'Limits sensitive URL leakage across sites.' }
-          : { status: 'weak', recommendation: 'Prefer strict-origin-when-cross-origin or no-referrer.' },
+          : { status: 'weak', recommendation: 'Prefer strict-origin-when-cross-origin or no-referrer (avoid no-referrer-when-downgrade or unsafe-url).' };
+      },
       'Set Referrer-Policy to limit path/query leakage to third parties.',
       'Referrer-Policy: strict-origin-when-cross-origin'
     ),
     check(
       'Permissions-Policy',
-      () => ({ status: 'good', recommendation: 'Browser feature permissions are explicitly constrained.' }),
+      (v) =>
+        /=\s*\*|\(\s*\*\s*\)/.test(v)
+          ? { status: 'weak', recommendation: 'Avoid wildcard (*) feature allowances; restrict unused permissions to ().' }
+          : { status: 'good', recommendation: 'Browser feature permissions are explicitly constrained.' },
       'Consider disabling unused features (camera, microphone, geolocation).',
       'Permissions-Policy: camera=(), microphone=(), geolocation=()'
     ),
@@ -320,7 +337,7 @@ export interface DnsAuthResult {
 }
 
 export function auditDnsEmailAuth(rawRecord: string): DnsAuthResult {
-  const rec = rawRecord.trim();
+  const rec = rawRecord.trim().replace(/^["']|["']$/g, '').trim();
   if (!rec) {
     return {
       protocol: 'unknown',
@@ -330,14 +347,18 @@ export function auditDnsEmailAuth(rawRecord: string): DnsAuthResult {
     };
   }
 
-  if (/v=spf1\b/i.test(rec)) {
+  if (/^v=spf1\b/i.test(rec)) {
     const details: string[] = [];
+    const lookupTokens = rec.match(/\b(include:|a\b|mx\b|ptr\b|exists:|redirect=)/gi)?.length ?? 0;
+    if (lookupTokens > 10) {
+      details.push(`Warning: ${lookupTokens} potential DNS lookups detected — SPF permits a maximum of 10.`);
+    }
     if (/\+all\b/i.test(rec)) {
       return {
         protocol: 'spf',
         status: 'danger',
         summary: 'Permissive "+all" allows ANY server on the internet to spoof emails for this domain.',
-        details: ['Replace "+all" with "-all" (hard fail) or "~all" (soft fail) after listing legitimate senders.'],
+        details: ['Replace "+all" with "-all" (hard fail) or "~all" (soft fail) after listing legitimate senders.', ...details],
       };
     }
     if (/\?all\b/i.test(rec)) {
@@ -345,26 +366,31 @@ export function auditDnsEmailAuth(rawRecord: string): DnsAuthResult {
         protocol: 'spf',
         status: 'weak',
         summary: 'Neutral "?all" provides minimal anti-spoofing protection.',
-        details: ['Consider tightening to "~all" while testing, then "-all".'],
+        details: ['Consider tightening to "~all" while testing, then "-all".', ...details],
       };
     }
     if (/-all\b/i.test(rec)) {
-      details.push('Uses strict "-all" (fail unauthorized senders).');
-      return { protocol: 'spf', status: 'strong', summary: 'Strong SPF hard-fail policy detected.', details };
+      details.unshift('Uses strict "-all" (fail unauthorized senders).');
+      return {
+        protocol: 'spf',
+        status: lookupTokens > 10 ? 'weak' : 'strong',
+        summary: lookupTokens > 10 ? 'SPF uses -all but exceeds the 10-lookup limit.' : 'Strong SPF hard-fail policy detected.',
+        details,
+      };
     }
     if (/~all\b/i.test(rec)) {
-      details.push('Uses soft-fail "~all" (suspicious mail marked rather than strictly rejected).');
+      details.unshift('Uses soft-fail "~all" (suspicious mail marked rather than strictly rejected).');
       return { protocol: 'spf', status: 'weak', summary: 'Moderate SPF policy (~all). Pair with DMARC enforcement.', details };
     }
     return {
       protocol: 'spf',
       status: 'weak',
       summary: 'SPF record lacks an explicit all mechanism (-all / ~all).',
-      details: ['Explicitly define how unlisted servers should be handled.'],
+      details: ['Explicitly define how unlisted servers should be handled.', ...details],
     };
   }
 
-  if (/v=dmarc1\b/i.test(rec)) {
+  if (/^v=dmarc1\b/i.test(rec)) {
     const pMatch = rec.match(/\bp\s*=\s*(reject|quarantine|none)\b/i);
     const policy = pMatch ? pMatch[1].toLowerCase() : 'missing';
     const hasRua = /\brua\s*=/i.test(rec);
@@ -372,6 +398,10 @@ export function auditDnsEmailAuth(rawRecord: string): DnsAuthResult {
     if (hasRua) details.push('Aggregate reporting address (rua=) is configured.');
     else details.push('No rua= reporting address set; add one to monitor spoofing attempts.');
 
+    if (policy === 'missing') {
+      details.unshift('Required p= tag (reject, quarantine, or none) is missing or invalid.');
+      return { protocol: 'dmarc', status: 'invalid', summary: 'Invalid DMARC record: missing p= policy tag.', details };
+    }
     if (policy === 'reject') {
       details.push('Unauthorized spoofed mail is instructed to be rejected.');
       return { protocol: 'dmarc', status: 'strong', summary: 'Strong DMARC enforcement (p=reject).', details };
@@ -416,8 +446,13 @@ export function analyzeQrPayload(rawPayload: string): QrPayloadResult {
     };
   }
 
-  if (/^upi:\/\/pay/i.test(payload)) {
-    const findings = ['Golden rule: Scanning this QR code SENDS money from your account—it NEVER receives money.'];
+  if (/^upi:\/\/(pay|collect|mandate)/i.test(payload)) {
+    const isMandate = /^upi:\/\/mandate/i.test(payload);
+    const findings = [
+      isMandate
+        ? 'UPI Mandate request: approving this can authorize recurring auto-debits from your account.'
+        : 'Golden rule: Scanning this QR code SENDS money from your account—it NEVER receives money.',
+    ];
     let payee = '';
     try {
       const u = new URL(payload);

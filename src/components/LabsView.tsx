@@ -139,8 +139,9 @@ export function LabsView({ language, completedLabs, onMarkLabComplete }: LabsVie
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
+                      aria-pressed={choice === 'scam'}
                       onClick={() => setInboxChoices((p) => ({ ...p, [item.id]: 'scam' }))}
-                      className={`rounded-md border px-3.5 py-1.5 text-xs font-semibold ${
+                      className={`min-h-[40px] rounded-md border px-3.5 py-1.5 text-xs font-semibold ${
                         choice === 'scam'
                           ? 'border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
                           : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-200'
@@ -150,8 +151,9 @@ export function LabsView({ language, completedLabs, onMarkLabComplete }: LabsVie
                     </button>
                     <button
                       type="button"
+                      aria-pressed={choice === 'safe'}
                       onClick={() => setInboxChoices((p) => ({ ...p, [item.id]: 'safe' }))}
-                      className={`rounded-md border px-3.5 py-1.5 text-xs font-semibold ${
+                      className={`min-h-[40px] rounded-md border px-3.5 py-1.5 text-xs font-semibold ${
                         choice === 'safe'
                           ? 'border-emerald-600 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'
                           : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-200'
@@ -161,7 +163,7 @@ export function LabsView({ language, completedLabs, onMarkLabComplete }: LabsVie
                     </button>
                   </div>
                   {choice && (
-                    <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">
+                    <p role="status" className="mt-3 text-sm text-slate-700 dark:text-slate-300">
                       <strong className={correct ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
                         {correct ? (hi ? 'सही पहचान: ' : 'Correct: ') : hi ? 'ध्यान दें: ' : 'Review: '}
                       </strong>
@@ -178,29 +180,42 @@ export function LabsView({ language, completedLabs, onMarkLabComplete }: LabsVie
           <div className="mt-8 space-y-5">
             {URL_PAIRS.map((pair, idx) => {
               const choice = urlChoices[pair.id];
+              const legitFirst = idx % 2 === 0;
+              const options: { key: 'legit' | 'fake'; label: string }[] = legitFirst
+                ? [
+                    { key: 'legit', label: pair.legit },
+                    { key: 'fake', label: pair.fake },
+                  ]
+                : [
+                    { key: 'fake', label: pair.fake },
+                    { key: 'legit', label: pair.legit },
+                  ];
               return (
                 <div key={pair.id} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A26]">
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {hi ? `जोड़ा ${idx + 1}: असली आधिकारिक पता चुनें` : `Pair ${idx + 1}: Select the authentic domain`}
                   </p>
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setUrlChoices((p) => ({ ...p, [pair.id]: 'fake' }))}
-                      className="font-mono-code break-all rounded-md border border-slate-300 bg-slate-50 p-3 text-left text-xs text-slate-900 hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                      {pair.fake}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUrlChoices((p) => ({ ...p, [pair.id]: 'legit' }))}
-                      className="font-mono-code break-all rounded-md border border-slate-300 bg-slate-50 p-3 text-left text-xs text-slate-900 hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                      {pair.legit}
-                    </button>
+                    {options.map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={choice === opt.key}
+                        onClick={() => setUrlChoices((p) => ({ ...p, [pair.id]: opt.key }))}
+                        className={`font-mono-code min-h-[48px] break-all rounded-md border p-3 text-start text-xs transition-colors ${
+                          choice === opt.key
+                            ? opt.key === 'legit'
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100'
+                              : 'border-amber-600 bg-amber-50 text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-100'
+                            : 'border-slate-300 bg-slate-50 text-slate-900 hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
                   {choice && (
-                    <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">
+                    <p role="status" className="mt-3 text-sm text-slate-700 dark:text-slate-300">
                       <strong className={choice === 'legit' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
                         {choice === 'legit' ? (hi ? 'सही! ' : 'Correct! ') : hi ? 'यह नकली है। ' : 'That one is a lookalike. '}
                       </strong>
@@ -223,8 +238,15 @@ export function LabsView({ language, completedLabs, onMarkLabComplete }: LabsVie
                 <button
                   key={idx}
                   type="button"
+                  aria-pressed={callChoice === idx}
                   onClick={() => setCallChoice(idx)}
-                  className="w-full rounded-md border border-slate-300 bg-slate-50 p-4 text-left text-sm text-slate-900 hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className={`min-h-[44px] w-full rounded-md border p-4 text-start text-sm transition-colors ${
+                    callChoice === idx
+                      ? opt.safe
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100'
+                        : 'border-amber-600 bg-amber-50 text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-100'
+                      : 'border-slate-300 bg-slate-50 text-slate-900 hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                  }`}
                 >
                   {hi ? opt.labelHi : opt.labelEn}
                 </button>

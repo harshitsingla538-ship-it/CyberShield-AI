@@ -1,4 +1,13 @@
 User-agent: *
 Allow: /
+Disallow: /package.json
+Disallow: /tsconfig.json
+Disallow: /metadata.json
+Disallow: /vite.config.ts
+Disallow: /vercel.json
+Disallow: /server.ts
+Disallow: /server.js
+Disallow: /.env
+Disallow: /.env.example
 
 Sitemap: /sitemap.xml

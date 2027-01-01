@@ -1,5 +1,6 @@
 import { ExternalLink, Globe, ShieldCheck } from 'lucide-react';
 import { REGIONAL_RESOURCES } from '../lib/i18n';
+import { getSafeExternalHref } from '../lib/safeUrl';
 import type { AppView, Language, RegionCode } from '../types';
 
 interface GlobalAwarenessViewProps {
@@ -142,15 +143,20 @@ export function GlobalAwarenessView({
                   <strong>{hi ? 'गोपनीयता ढाँचा: ' : 'Privacy framework: '}</strong>
                   {item.privacyLaw}
                 </p>
-                <a
-                  href={item.portalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 underline underline-offset-4 dark:text-sky-400"
-                >
-                  {item.portalUrl}
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
+                {(() => {
+                  const safeHref = getSafeExternalHref(item.portalUrl);
+                  return safeHref ? (
+                    <a
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 underline underline-offset-4 dark:text-sky-400"
+                    >
+                      {item.portalUrl}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ) : null;
+                })()}
               </div>
             );
           })}

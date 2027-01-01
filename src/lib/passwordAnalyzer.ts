@@ -12,25 +12,52 @@ export interface PasswordAnalysisResult {
   score: number; // 0-100 educational estimate
   entropyBits: number;
   length: number;
+  analysisEngine: 'local-math';
+  isPassphraseLike: boolean;
   crackTimeEn: string;
   crackTimeHi: string;
   checklist: PasswordFeedbackItem[];
   warningsEn: string[];
   warningsHi: string[];
+  guidanceEn: string;
+  guidanceHi: string;
 }
 
 const COMMON_WEAK_TOKENS = new Set([
-  'password', 'password123', 'pass1234', '123456', '12345678', '123456789', '1234567890',
-  'qwerty', 'qwerty123', 'admin', 'admin123', 'welcome', 'india123', 'india@123',
-  'iloveyou', 'abc123', 'letmein', 'monkey', 'dragon', 'sunshine', 'princess',
-  'football', 'cricket', 'password@123', 'pass@123',
+  'password', 'password123', 'pass1234', 'pass', '123456', '12345678', '123456789', '1234567890',
+  'qwerty', 'qwerty123', 'admin', 'admin123', 'welcome', 'india', 'india123', 'india@123',
+  'iloveyou', 'abc123', 'letmein', 'monkey', 'dragon', 'sunshine', 'princess', 'changeme',
+  'football', 'cricket', 'password@123', 'pass@123', 'test', 'testing', 'login', 'secret',
+  'bharat', 'namaste', 'google', 'master', 'shadow', 'superman', 'qwertyuiop',
 ]);
 
 const SEQUENTIAL_PATTERNS = [
   '0123', '1234', '2345', '3456', '4567', '5678', '6789',
   '9876', '8765', '7654', '6543', '5432', '4321',
-  'abcd', 'bcde', 'cdef', 'defg', 'qwer', 'asdf', 'zxcv',
+  'abcd', 'bcde', 'cdef', 'defg', 'qwer', 'asdf', 'zxcv', 'wasd',
 ];
+
+const PASSPHRASE_WORDS = [
+  'mango', 'river', 'cloud', 'lantern', 'breeze', 'cedar', 'copper', 'harbor',
+  'pebble', 'meadow', 'silver', 'canyon', 'bamboo', 'quartz', 'sunset', 'willow',
+  'spice', 'horizon', 'anchor', 'compass', 'timber', 'mosaic', 'saffron', 'valley',
+  'falcon', 'lotus', 'marble', 'orchard', 'planet', 'summit', 'velvet', 'winter',
+  'monsoon', 'bridge', 'garden', 'island', 'kettle', 'mirror', 'needle', 'ribbon',
+];
+
+function normalizeLeet(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/@/g, 'a')
+    .replace(/4/g, 'a')
+    .replace(/3/g, 'e')
+    .replace(/1/g, 'i')
+    .replace(/!/g, 'i')
+    .replace(/0/g, 'o')
+    .replace(/\$/g, 's')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't');
+}
 
 function estimateCrackTime(entropyBits: number): { en: string; hi: string } {
   // Conservative educational estimate assuming 10^10 guesses/sec offline GPU cracking
@@ -48,17 +75,41 @@ function estimateCrackTime(entropyBits: number): { en: string; hi: string } {
 }
 
 /**
+ * Generates an example passphrase strictly in memory using Web Crypto CSPRNG.
+ * Never transmitted, logged, or persisted.
+ */
+export function generateSafeSamplePassphrase(wordCount = 4): string {
+  const count = Math.max(3, Math.min(6, Math.round(wordCount)));
+  const randomBuf = new Uint32Array(count + 1);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(randomBuf);
+  } else {
+    throw new Error('Secure random generator is unavailable in this environment.');
+  }
+  const words: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const word = PASSPHRASE_WORDS[randomBuf[i] % PASSPHRASE_WORDS.length];
+    words.push(word.charAt(0).toUpperCase() + word.slice(1));
+  }
+  const num = 10 + (randomBuf[count] % 89);
+  return `${words.join('-')}-${num}!`;
+}
+
+/**
  * Pure in-memory password strength estimator.
  * Never logs, transmits, persists, or returns the password value itself.
  */
 export function analyzePassword(password: string): PasswordAnalysisResult {
-  const length = password.length;
+  const bounded = password.slice(0, 128);
+  const length = bounded.length;
   if (length === 0) {
     return {
       level: 'empty',
       score: 0,
       entropyBits: 0,
       length: 0,
+      analysisEngine: 'local-math',
+      isPassphraseLike: false,
       crackTimeEn: '—',
       crackTimeHi: '—',
       checklist: [
@@ -70,14 +121,19 @@ export function analyzePassword(password: string): PasswordAnalysisResult {
       ],
       warningsEn: [],
       warningsHi: [],
+      guidanceEn: 'Best habit: use a unique 4-word passphrase per account, store it in a password manager, and turn on 2FA or passkeys.',
+      guidanceHi: 'सर्वोत्तम आदत: हर खाते के लिए 4 शब्दों का अलग पासफ़्रेज़ रखें, पासवर्ड मैनेजर उपयोग करें और 2FA/पासकी चालू करें।',
     };
   }
 
-  const hasLower = /[a-z]/.test(password);
-  const hasUpper = /[A-Z]/.test(password);
-  const hasDigit = /\d/.test(password);
-  const hasSymbol = /[^a-zA-Z0-9\s]/.test(password);
-  const hasSpace = /\s/.test(password);
+  const hasLower = /[a-z]/.test(bounded);
+  const hasUpper = /[A-Z]/.test(bounded);
+  const hasDigit = /\d/.test(bounded);
+  const hasSymbol = /[^a-zA-Z0-9\s]/.test(bounded);
+  const hasSpace = /\s/.test(bounded);
+
+  const wordParts = bounded.split(/[\s\-_.]+/).filter((w) => w.length >= 3);
+  const isPassphraseLike = wordParts.length >= 3 && length >= 15;
 
   let charsetSize = 0;
   if (hasLower) charsetSize += 26;
@@ -86,20 +142,28 @@ export function analyzePassword(password: string): PasswordAnalysisResult {
   if (hasSymbol) charsetSize += 33;
   if (hasSpace) charsetSize += 1;
   // Support Unicode characters (e.g. Hindi / non-ASCII passphrases) gracefully
-  if (/[^\x00-\x7F]/.test(password)) charsetSize += 128;
+  if (/[^\x00-\x7F]/.test(bounded)) charsetSize += 128;
 
-  const lowerVal = password.toLowerCase();
+  const lowerVal = bounded.toLowerCase();
+  const rootVal = lowerVal.replace(/[!@#$%^&*0-9]+$/g, '');
+  const rootLeetI = normalizeLeet(rootVal);
+  const fullLeet = normalizeLeet(lowerVal);
+  const matchesCommonDict =
+    COMMON_WEAK_TOKENS.has(lowerVal) ||
+    COMMON_WEAK_TOKENS.has(rootVal) ||
+    COMMON_WEAK_TOKENS.has(fullLeet) ||
+    (rootLeetI.length >= 4 && COMMON_WEAK_TOKENS.has(rootLeetI));
   const warningsEn: string[] = [];
   const warningsHi: string[] = [];
   let penaltyBits = 0;
 
-  if (COMMON_WEAK_TOKENS.has(lowerVal) || COMMON_WEAK_TOKENS.has(lowerVal.replace(/[!@#$%^&*0-9]+$/g, ''))) {
-    warningsEn.push('Matches a very common password or root word found in breach dictionaries.');
-    warningsHi.push('यह पासवर्ड बहुत आम है और लीक हुई सूचियों में आसानी से मिल सकता है।');
-    penaltyBits += 32;
+  if (matchesCommonDict) {
+    warningsEn.push('Matches a common dictionary password (even after simple character swaps like @ for a or 0 for o).');
+    warningsHi.push('यह पासवर्ड बहुत आम है या साधारण अक्षर बदलाव (@/0/1) के बावजूद अनुमान लगाने योग्य है।');
+    penaltyBits += 34;
   }
 
-  if (/(.)\1{2,}/.test(password)) {
+  if (/(.)\1{2,}/.test(bounded)) {
     warningsEn.push('Repeated identical characters reduce unpredictability.');
     warningsHi.push('एक ही अक्षर का बार-बार दोहराव सुरक्षा को कम करता है।');
     penaltyBits += 12;
@@ -111,10 +175,16 @@ export function analyzePassword(password: string): PasswordAnalysisResult {
     penaltyBits += 16;
   }
 
-  if (/\b(19|20)\d{2}\b/.test(password)) {
+  if (/\b(19|20)\d{2}\b/.test(bounded)) {
     warningsEn.push('Avoid birth years or calendar years—attackers test them first.');
     warningsHi.push('जन्म वर्ष या साल (जैसे 1998, 2025) न डालें—इनका अनुमान सबसे पहले लगाया जाता है।');
     penaltyBits += 8;
+  }
+
+  if (/\d{10}/.test(bounded.replace(/[\s\-()]/g, ''))) {
+    warningsEn.push('Looks like it includes a phone number—never reuse mobile numbers inside passwords.');
+    warningsHi.push('इसमें मोबाइल नंबर जैसा क्रम दिख रहा है—पासवर्ड में कभी फ़ोन नंबर का उपयोग न करें।');
+    penaltyBits += 22;
   }
 
   const rawEntropy = charsetSize > 0 ? length * Math.log2(charsetSize) : 0;
@@ -124,18 +194,35 @@ export function analyzePassword(password: string): PasswordAnalysisResult {
 
   let score = Math.min(100, Math.round((entropyBits / 80) * 100));
   if (length < 8) score = Math.min(score, 25);
-  if (COMMON_WEAK_TOKENS.has(lowerVal)) score = Math.min(score, 10);
+  if (matchesCommonDict && length <= 14) {
+    score = Math.min(score, 20);
+  }
 
   let level: PasswordStrengthLevel = 'weak';
   if (score >= 82 && length >= 12) level = 'very-strong';
   else if (score >= 60 && length >= 10) level = 'strong';
   else if (score >= 35) level = 'fair';
 
+  const guidanceEn =
+    level === 'very-strong'
+      ? 'Strong length and variety. Make sure this password is unique to a single account and backed by 2FA or a passkey.'
+      : level === 'strong'
+      ? 'Good baseline. Adding one more random word or extra length pushes it further against offline guessing.'
+      : 'Lengthen with 3–4 unrelated words (a passphrase) rather than adding a single symbol or year at the end.';
+  const guidanceHi =
+    level === 'very-strong'
+      ? 'अच्छी लंबाई और विविधता। इसे केवल एक ही खाते तक सीमित रखें और साथ में 2FA या पासकी चालू करें।'
+      : level === 'strong'
+      ? 'अच्छा आधार। एक अतिरिक्त यादृच्छिक शब्द जोड़ने से यह ऑफ़लाइन अनुमान के विरुद्ध और मज़बूत होगा।'
+      : 'अंत में केवल एक साल या चिह्न जोड़ने के बजाय 3–4 असंबंधित शब्दों का पासफ़्रेज़ चुनें।';
+
   return {
     level,
     score,
     entropyBits,
     length,
+    analysisEngine: 'local-math',
+    isPassphraseLike,
     crackTimeEn: crack.en,
     crackTimeHi: crack.hi,
     checklist: [
@@ -147,5 +234,7 @@ export function analyzePassword(password: string): PasswordAnalysisResult {
     ],
     warningsEn,
     warningsHi,
+    guidanceEn,
+    guidanceHi,
   };
 }

@@ -84,7 +84,7 @@ export function LearningHubView({
       {tab === 'glossary' && (
         <section className="mt-6">
           <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <label htmlFor="glossary-search" className="sr-only">
               {hi ? 'शब्द खोजें' : 'Search glossary'}
             </label>
@@ -94,7 +94,7 @@ export function LearningHubView({
               value={glossaryQuery}
               onChange={(e) => setGlossaryQuery(e.target.value)}
               placeholder={hi ? 'शब्द खोजें (जैसे OTP, HTTPS)...' : 'Search terms (e.g. OTP, Passkey)...'}
-              className="w-full rounded-md border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="w-full rounded-md border border-slate-300 bg-white py-2 ps-9 pe-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -187,7 +187,7 @@ export function LearningHubView({
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
               {hi ? 'पारिवारिक डिजिटल सुरक्षा गाइड' : 'Family Digital Safety Guide'}
             </h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-300">
+            <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-slate-700 dark:text-slate-300">
               <li>{hi ? 'घर में आपात पुष्टि के लिए एक सरल गुप्त शब्द तय करें।' : 'Agree on a simple family safe-word for unexpected emergency calls.'}</li>
               <li>{hi ? 'बच्चों के साथ बिना डर संदिग्ध संदेश दिखाने का विश्वास बनाएँ।' : 'Encourage children to report suspicious chats without fear of losing devices.'}</li>
               <li>{hi ? 'वरिष्ठ सदस्यों को 1930 और UPI पिन नियम आसान भाषा में समझाएँ।' : 'Walk older family members through 1930 and the UPI QR golden rule.'}</li>
@@ -197,7 +197,7 @@ export function LearningHubView({
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
               {hi ? 'स्कूल जागरूकता किट' : 'School Awareness Kit'}
             </h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-300">
+            <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-slate-700 dark:text-slate-300">
               <li>{hi ? 'छात्रों को 10 मिनट की सुरक्षित पासफ़्रेज़ कार्यशाला करवाएँ।' : 'Run a 10-minute passphrase workshop using made-up examples only.'}</li>
               <li>{hi ? 'लैब सेक्शन में इनबॉक्स फ़िशिंग निरीक्षक को कक्षा में साथ हल करें।' : 'Project the fictional Inbox Phishing Inspector lab for group discussion.'}</li>
               <li>{hi ? 'हमेशा नैतिक सीमाएँ सिखाएँ: बिना लिखित अनुमति कोई परीक्षण नहीं।' : 'Teach ethical boundaries clearly: never test accounts without permission.'}</li>

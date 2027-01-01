@@ -23,6 +23,7 @@ import {
   type HeaderAuditResult,
   type QrPayloadResult,
 } from '../lib/securityAuditors';
+import { MiniCyberCore3D } from './MiniCyberCore3D';
 import type { AppView, Language, ToolId } from '../types';
 
 interface SecurityWorkbenchViewProps {
@@ -130,15 +131,27 @@ export function SecurityWorkbenchView({
 
   return (
     <div className="animate-view-enter mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="max-w-3xl">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          {hi ? 'सुरक्षा कार्यशाला एवं घटना प्रतिक्रिया केंद्र' : 'Security Workbench & Incident Response'}
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {hi
-            ? 'वास्तविक ब्राउज़र-लोकल टूल: फ़ाइल मैजिक-बाइट व SHA-256 हैश जाँच, HTTP सुरक्षा हेडर व SPF/DMARC ऑडिट, QR/UPI पेलोड जाँच और चरणबद्ध आपातकालीन रिकवरी चेकलिस्ट। कोई डेटा किसी सर्वर पर नहीं जाता।'
-            : 'Real client-side defensive utilities: local SHA-256/SHA-1 & magic-byte file inspection, HTTP security header & SPF/DMARC configuration auditing, QR/UPI payload inspection, and time-ordered incident-response playbooks. Nothing is uploaded.'}
-        </p>
+      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <p className="cs-kicker">
+            {hi ? 'रक्षात्मक विश्लेषण उपकरण' : 'Defensive diagnostic instrument'}
+          </p>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            {hi ? 'सुरक्षा कार्यशाला एवं घटना प्रतिक्रिया केंद्र' : 'Security Workbench & Incident Response'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {hi
+              ? 'वास्तविक ब्राउज़र-लोकल टूल: फ़ाइल मैजिक-बाइट व SHA-256 हैश जाँच, HTTP सुरक्षा हेडर व SPF/DMARC ऑडिट, QR/UPI पेलोड जाँच और चरणबद्ध आपातकालीन रिकवरी चेकलिस्ट। कोई डेटा किसी सर्वर पर नहीं जाता।'
+              : 'Real client-side defensive utilities: local SHA-256/SHA-1 & magic-byte file inspection, HTTP security header & SPF/DMARC configuration auditing, QR/UPI payload inspection, and time-ordered incident-response playbooks. Nothing is uploaded.'}
+          </p>
+        </div>
+        <div className="cs-core-frame h-[160px] w-full sm:h-[180px] lg:col-span-4">
+          <MiniCyberCore3D
+            variant="scanner"
+            className="h-full w-full"
+            label={hi ? '3D सुरक्षा स्कैनर गिंबल' : '3D Diagnostic Scanner Gimbal'}
+          />
+        </div>
       </div>
 
       {/* Tabs */}
@@ -308,7 +321,7 @@ export function SecurityWorkbenchView({
                   setHeaderInput(SAMPLE_WEAK_HEADERS);
                   setHeaderResult(auditHttpHeaders(SAMPLE_WEAK_HEADERS));
                 }}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 {hi ? 'कमज़ोर उदाहरण' : 'Load Weak Example'}
               </button>
@@ -318,7 +331,7 @@ export function SecurityWorkbenchView({
                   setHeaderInput(SAMPLE_STRONG_HEADERS);
                   setHeaderResult(auditHttpHeaders(SAMPLE_STRONG_HEADERS));
                 }}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 {hi ? 'मज़बूत उदाहरण' : 'Load Strong Example'}
               </button>
@@ -326,6 +339,7 @@ export function SecurityWorkbenchView({
             <textarea
               rows={5}
               value={headerInput}
+              maxLength={12000}
               onChange={(e) => setHeaderInput(e.target.value)}
               aria-label="HTTP response headers"
               placeholder="Content-Security-Policy: default-src 'self'&#10;X-Content-Type-Options: nosniff"
@@ -394,7 +408,7 @@ export function SecurityWorkbenchView({
                   setDnsInput(s);
                   setDnsResult(auditDnsEmailAuth(s));
                 }}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 SPF (+all weak)
               </button>
@@ -405,7 +419,7 @@ export function SecurityWorkbenchView({
                   setDnsInput(s);
                   setDnsResult(auditDnsEmailAuth(s));
                 }}
-                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 DMARC (p=reject)
               </button>
@@ -413,6 +427,7 @@ export function SecurityWorkbenchView({
             <textarea
               rows={4}
               value={dnsInput}
+              maxLength={4000}
               onChange={(e) => setDnsInput(e.target.value)}
               aria-label="SPF or DMARC DNS record"
               placeholder="v=DMARC1; p=reject; rua=mailto:security@example.com"
@@ -470,7 +485,7 @@ export function SecurityWorkbenchView({
                 setQrInput(sample);
                 setQrResult(analyzeQrPayload(sample));
               }}
-              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {hi ? 'नकली रिफ़ंड QR उदाहरण' : 'Load Fake Refund UPI Example'}
             </button>
@@ -478,6 +493,7 @@ export function SecurityWorkbenchView({
           <textarea
             rows={3}
             value={qrInput}
+            maxLength={2048}
             onChange={(e) => setQrInput(e.target.value)}
             aria-label="Decoded QR payload"
             placeholder="upi://pay?pa=example@upi&am=1000  or  https://..."

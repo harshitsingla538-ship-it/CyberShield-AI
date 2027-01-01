@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ShieldCheck } from 'lucide-react';
 import { FAQ_ITEMS, TRUSTED_SOURCES } from '../data/educationalExtras';
+import { getSafeExternalHref } from '../lib/safeUrl';
 import type { AppView, Language } from '../types';
 
 interface InfoPagesViewProps {
@@ -27,21 +28,57 @@ export function InfoPagesView({ view, language, onNavigate }: InfoPagesViewProps
 
   if (view === 'not-found') {
     return (
-      <div className="animate-view-enter mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
-        <p className="font-mono-code text-sm font-semibold text-sky-600 dark:text-sky-400">404</p>
-        <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-50">
-          {hi ? 'यह पृष्ठ नहीं मिला' : 'Page not found'}
-        </h1>
-        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-          {hi ? 'यह पता बदल चुका है या उपलब्ध नहीं है।' : 'The requested section does not exist or moved.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          className="mt-6 rounded-md bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-slate-950"
-        >
-          {hi ? 'होमपेज खोलें' : 'Return Home'}
-        </button>
+      <div className="animate-view-enter mx-auto max-w-xl px-4 py-16 sm:px-6">
+        <div className="rounded-2xl border border-slate-200 border-t-sky-500/50 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:border-t-cyan-400/50 dark:bg-[#0d1522]">
+          <div className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
+            <ShieldCheck className="h-5 w-5 text-sky-600 dark:text-cyan-400" aria-hidden="true" />
+            <span>CyberShield AI</span>
+          </div>
+          <p className="font-mono-code text-sm font-semibold tracking-widest text-sky-600 dark:text-cyan-400">
+            HTTP 404
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            {hi ? 'यह पृष्ठ नहीं मिला' : 'Page not found'}
+          </h1>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            {hi
+              ? 'यह पृष्ठ उपलब्ध नहीं है, हटा दिया गया है, या सार्वजनिक पहुँच के लिए प्रतिबंधित है।'
+              : 'The page or resource you requested does not exist, was moved, or is not publicly accessible.'}
+          </p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700 dark:bg-cyan-400 dark:text-slate-950 dark:hover:opacity-90"
+            >
+              {hi ? 'होमपेज पर लौटें' : 'Return to Homepage'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('tools')}
+              className="rounded-lg border border-slate-300 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-sky-400 dark:border-slate-700 dark:bg-[#131e30] dark:text-slate-100 dark:hover:border-cyan-400/60"
+            >
+              {hi ? 'सुरक्षा टूल खोलें' : 'Open Safety Tools'}
+            </button>
+          </div>
+          <nav
+            aria-label={hi ? 'त्वरित लिंक' : 'Quick links'}
+            className="mt-6 flex flex-wrap justify-center gap-4 border-t border-slate-200 pt-5 text-xs font-medium dark:border-slate-800"
+          >
+            <button type="button" onClick={() => onNavigate('academy')} className="text-sky-700 hover:underline dark:text-cyan-300">
+              {hi ? 'अकादमी' : 'Academy'}
+            </button>
+            <button type="button" onClick={() => onNavigate('workbench')} className="text-sky-700 hover:underline dark:text-cyan-300">
+              {hi ? 'वर्कबेंच' : 'Workbench'}
+            </button>
+            <button type="button" onClick={() => onNavigate('report')} className="text-sky-700 hover:underline dark:text-cyan-300">
+              {hi ? 'रिपोर्ट केंद्र' : 'Report Center'}
+            </button>
+            <button type="button" onClick={() => onNavigate('privacy')} className="text-sky-700 hover:underline dark:text-cyan-300">
+              {hi ? 'गोपनीयता' : 'Privacy'}
+            </button>
+          </nav>
+        </div>
       </div>
     );
   }
@@ -109,15 +146,22 @@ export function InfoPagesView({ view, language, onNavigate }: InfoPagesViewProps
         <section className="mt-6 space-y-4">
           <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50">{hi ? 'विश्वसनीय स्रोत एवं संदर्भ' : 'Sources & References'}</h1>
           <div className="space-y-3">
-            {TRUSTED_SOURCES.map((s) => (
-              <div key={s.url} className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A26]">
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline dark:text-sky-400">
-                  {s.name}
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{s.desc[language]}</p>
-              </div>
-            ))}
+            {TRUSTED_SOURCES.map((s) => {
+              const safeHref = getSafeExternalHref(s.url);
+              return (
+                <div key={s.url} className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A26]">
+                  {safeHref ? (
+                    <a href={safeHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline dark:text-sky-400">
+                      {s.name}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{s.name}</span>
+                  )}
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{s.desc[language]}</p>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -167,6 +211,7 @@ export function InfoPagesView({ view, language, onNavigate }: InfoPagesViewProps
             <textarea
               id="fb-note"
               rows={4}
+              maxLength={2000}
               value={feedbackText}
               onChange={(e) => {
                 setFeedbackText(e.target.value);
